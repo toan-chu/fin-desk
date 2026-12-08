@@ -15,8 +15,8 @@ FD-01 - người làm claude - chờ-soát - vòng 1/2 - dựng scaffold repo fi
 
 ## Đang treo, cần user
 1. Tên site, thư viện và thư mục SharePoint: user chuẩn bị rồi báo; điền vào `web/config.js`.
-2. Client ID và tenant ID của app Entra `fin-desk`: user tạo app rồi báo.
-3. Kỳ vọng: incentive theo hướng (b) — Excel vẫn tính, chốt kỳ thì lưu JSON trên SharePoint — là giả định của claude, user chưa xác nhận.
+2. (Xong 08/12) App Entra `fin-desk` đã tạo: SPA, 2 redirect URI (GitHub Pages + localhost:5500), quyền Delegated Sites.ReadWrite.All + User.Read.All đã cấp admin consent; client ID và tenant ID đã điền vào `web/config.js`.
+3. Kiến trúc mới user chốt 08/12: SharePoint giữ toàn bộ dữ liệu (raw, rules, master, results, runs), GitHub chỉ giữ code xử lý, web chỉ để xem; xử lý bằng Pyodide theo đường ống không giữ trạng thái; động cơ cũ giữ làm bản chuẩn cho máy so tự động. Còn chờ user chốt: (a) luật tài chính để dạng SharePoint List hay file rules.xlsx; (b) incentive tính bằng Python hay vẫn để Excel tính; (c) phần đọc file MISA/SMS viết mới có dùng bộ phép thử cũ làm chuẩn không. Cấu trúc SharePoint: user tự đưa.
 4. Các phiếu WR-12, WR-13, WR-15, WR-16, WR-17 của repo cũ còn ở trạng thái chờ-soát, WR-02 và WR-14 chờ-đề-bài (xem `handoff/archive/weekly-debtor/`). Giả định: code hiện tại là mốc chuyển; các phiếu đó đóng hoặc chuyển thành phiếu mới khi FIN nghiệm thu.
 
 ## Bẫy đã biết

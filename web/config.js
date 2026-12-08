@@ -2,8 +2,8 @@
 // Tên site và thư viện SharePoint do user đặt; điền vào đây, không viết cứng trong code.
 window.FIN_DESK_CONFIG = {
   entra: {
-    tenantId: "",        // Directory (tenant) ID
-    clientId: "",        // Application (client) ID của app "fin-desk"
+    tenantId: "a924841b-c707-4bc7-b859-f7a0d03a62f1",   // Directory (tenant) ID
+    clientId: "45d2257c-f7ed-4bcc-9aac-1dc349dac9db",   // Application (client) ID của app "fin-desk"
     redirectUri: window.location.origin + window.location.pathname,
   },
   sharepoint: {
