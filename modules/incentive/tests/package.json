@@ -1,0 +1,13 @@
+{
+  "name": "incentive-tests",
+  "private": true,
+  "description": "Kiểm thử khói cho động cơ incentive và trang web/incentive, chạy trong DOM giả lập.",
+  "scripts": {
+    "test": "node smoke-happy.js && node smoke-guard.js && node smoke-bonus.js",
+    "pdf-check": "node export-pdf-check.js && node export-pdf-bonus-check.js"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.6.0",
+    "jsdom": "^24.0.0"
+  }
+}

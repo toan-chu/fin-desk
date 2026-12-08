@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fin-desk</title>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f5fa; color: #2b1d4d; }
+    main { text-align: center; }
+    button { margin-top: 16px; border: 1px solid #4d148c; background: #fff; color: #4d148c; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>fin-desk</h1>
+    <p data-vi="Bàn làm việc của phòng Tài chính — đang dựng." data-en="Finance team desk — under construction."></p>
+    <button id="lang" type="button"></button>
+  </main>
+  <script>
+    // Trang chờ. Giao diện thật lấy từ artifact Claude Design ở phiếu sau.
+    let lang = "vi";
+    function render() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-vi]").forEach((el) => { el.textContent = el.dataset[lang]; });
+      document.getElementById("lang").textContent = lang === "vi" ? "English" : "Tiếng Việt";
+    }
+    document.getElementById("lang").onclick = () => { lang = lang === "vi" ? "en" : "vi"; render(); };
+    render();
+  </script>
+</body>
+</html>

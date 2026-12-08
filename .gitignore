@@ -1,0 +1,28 @@
+# Repo công khai: dữ liệu thật chỉ nằm trên SharePoint, không lên git.
+*.xlsx
+*.xlsm
+*.xls
+*.docx
+*.doc
+*.pdf
+!modules/debtor/template/Bang_cong_no_MAU_CHUAN.xlsx
+!modules/incentive/templates/*.xlsx
+
+# Dữ liệu chạy thử, sổ ghi, nhật ký
+tests/fixtures/
+Cong-No-Workspace*/
+_tool/
+*.log
+log/
+outputs/
+tmp/
+settings.json
+
+# Máy và công cụ
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.local/
+*.gif
+.codex/

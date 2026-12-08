@@ -1,0 +1,1133 @@
+{
+  "schemaVersion": 3,
+  "id": "TRUSTANA-Q1",
+  "name": "Trustana Incentive Q1 (auto-tier, FIN method)",
+  "version": 6,
+  "sourceSchema": {
+    "sourceSchemaVersion": 2,
+    "fingerprint": "FNV1A-e51e7e2b-40",
+    "subjectTableId": "table:Nh%C3%A2n%20s%E1%BB%B1",
+    "sheets": [
+      {
+        "tableId": "table:Jobs",
+        "name": "Jobs",
+        "label": "Jobs",
+        "role": "Giao dịch",
+        "headerRow": 0,
+        "rowCount": 10,
+        "keyFieldId": "source:Jobs::M%C3%A3%20job",
+        "fields": [
+          {
+            "id": "source:Jobs::Th%C3%A1ng",
+            "header": "Tháng",
+            "columnIndex": 0,
+            "type": "Number"
+          },
+          {
+            "id": "source:Jobs::M%C3%A3%20job",
+            "header": "Mã job",
+            "columnIndex": 1,
+            "type": "Text"
+          },
+          {
+            "id": "source:Jobs::M%C3%A3%20NV",
+            "header": "Mã NV",
+            "columnIndex": 2,
+            "type": "Text"
+          },
+          {
+            "id": "source:Jobs::Nh%C3%A2n%20vi%C3%AAn",
+            "header": "Nhân viên",
+            "columnIndex": 3,
+            "type": "Text"
+          },
+          {
+            "id": "source:Jobs::Kh%C3%A1ch%20h%C3%A0ng",
+            "header": "Khách hàng",
+            "columnIndex": 4,
+            "type": "Text"
+          },
+          {
+            "id": "source:Jobs::Team",
+            "header": "Team",
+            "columnIndex": 5,
+            "type": "Text"
+          },
+          {
+            "id": "source:Jobs::GP",
+            "header": "GP",
+            "columnIndex": 6,
+            "type": "Money"
+          },
+          {
+            "id": "source:Jobs::Tr%E1%BA%A1ng%20th%C3%A1i%20thu",
+            "header": "Trạng thái thu",
+            "columnIndex": 7,
+            "type": "Text"
+          }
+        ]
+      },
+      {
+        "tableId": "table:Nh%C3%A2n%20s%E1%BB%B1",
+        "name": "Nhân sự",
+        "label": "Nhân sự",
+        "role": "Chủ thể",
+        "headerRow": 0,
+        "rowCount": 1,
+        "keyFieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::M%C3%A3%20NV",
+        "fields": [
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::M%C3%A3%20NV",
+            "header": "Mã NV",
+            "columnIndex": 0,
+            "type": "Text"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::H%E1%BB%8D%20t%C3%AAn",
+            "header": "Họ tên",
+            "columnIndex": 1,
+            "type": "Text"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::L%C6%B0%C6%A1ng%20T1",
+            "header": "Lương T1",
+            "columnIndex": 2,
+            "type": "Money"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::L%C6%B0%C6%A1ng%20T2",
+            "header": "Lương T2",
+            "columnIndex": 3,
+            "type": "Money"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::L%C6%B0%C6%A1ng%20T3",
+            "header": "Lương T3",
+            "columnIndex": 4,
+            "type": "Money"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::Target%20qu%C3%BD",
+            "header": "Target quý",
+            "columnIndex": 5,
+            "type": "Money"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::%C4%90i%E1%BB%81u%20ch%E1%BB%89nh%20%25",
+            "header": "Điều chỉnh %",
+            "columnIndex": 6,
+            "type": "Percent"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::H%E1%BB%93%20s%C6%A1",
+            "header": "Hồ sơ",
+            "columnIndex": 7,
+            "type": "Text"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::H%C4%90L%C4%90",
+            "header": "HĐLĐ",
+            "columnIndex": 8,
+            "type": "Boolean"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::Ch%E1%BB%89%20ti%C3%AAu%20KH%20m%E1%BB%9Bi",
+            "header": "Chỉ tiêu KH mới",
+            "columnIndex": 9,
+            "type": "Number"
+          },
+          {
+            "id": "source:Nh%C3%A2n%20s%E1%BB%B1::KH%20m%E1%BB%9Bi%20%C4%91%E1%BA%A1t",
+            "header": "KH mới đạt",
+            "columnIndex": 10,
+            "type": "Number"
+          }
+        ]
+      },
+      {
+        "tableId": "table:Kh%C3%A1ch%20h%C3%A0ng",
+        "name": "Khách hàng",
+        "label": "Khách hàng",
+        "role": "Tra cứu",
+        "headerRow": 0,
+        "rowCount": 4,
+        "keyFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::Kh%C3%A1ch%20h%C3%A0ng",
+        "fields": [
+          {
+            "id": "source:Kh%C3%A1ch%20h%C3%A0ng::Kh%C3%A1ch%20h%C3%A0ng",
+            "header": "Khách hàng",
+            "columnIndex": 0,
+            "type": "Text"
+          },
+          {
+            "id": "source:Kh%C3%A1ch%20h%C3%A0ng::M%E1%BB%A9c",
+            "header": "Mức",
+            "columnIndex": 1,
+            "type": "Text"
+          }
+        ]
+      },
+      {
+        "tableId": "table:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt",
+        "name": "Công nợ chi tiết",
+        "label": "Công nợ chi tiết",
+        "role": "Tra cứu",
+        "headerRow": 0,
+        "rowCount": 2,
+        "keyFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Job",
+        "fields": [
+          {
+            "id": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::M%C3%A3%20NV",
+            "header": "Mã NV",
+            "columnIndex": 0,
+            "type": "Text"
+          },
+          {
+            "id": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Job",
+            "header": "Job",
+            "columnIndex": 1,
+            "type": "Text"
+          },
+          {
+            "id": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Doanh%20thu%20sau%20thu%E1%BA%BF",
+            "header": "Doanh thu sau thuế",
+            "columnIndex": 2,
+            "type": "Money"
+          },
+          {
+            "id": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::S%E1%BB%91%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "header": "Số tháng quá hạn",
+            "columnIndex": 3,
+            "type": "Number"
+          },
+          {
+            "id": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Team",
+            "header": "Team",
+            "columnIndex": 4,
+            "type": "Text"
+          },
+          {
+            "id": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Nh%C3%A2n%20t%E1%BB%91%20ph%E1%BA%A1t",
+            "header": "Nhân tố phạt",
+            "columnIndex": 5,
+            "type": "Text"
+          }
+        ]
+      },
+      {
+        "tableId": "table:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t",
+        "name": "Quy tắc phạt",
+        "label": "Quy tắc phạt",
+        "role": "Tra cứu",
+        "headerRow": 0,
+        "rowCount": 2,
+        "keyFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C6%AFu%20ti%C3%AAn",
+        "fields": [
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C6%AFu%20ti%C3%AAn",
+            "header": "Ưu tiên",
+            "columnIndex": 0,
+            "type": "Number"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Job",
+            "header": "Job",
+            "columnIndex": 1,
+            "type": "Text"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Team",
+            "header": "Team",
+            "columnIndex": 2,
+            "type": "Text"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Nh%C3%A2n%20t%E1%BB%91%20ph%E1%BA%A1t",
+            "header": "Nhân tố phạt",
+            "columnIndex": 3,
+            "type": "Text"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%AB%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "header": "Từ tháng quá hạn",
+            "columnIndex": 4,
+            "type": "Number"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C4%90%E1%BA%BFn%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "header": "Đến tháng quá hạn",
+            "columnIndex": 5,
+            "type": "Number"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%B7%20l%E1%BB%87%20ph%E1%BA%A1t",
+            "header": "Tỷ lệ phạt",
+            "columnIndex": 6,
+            "type": "Percent"
+          },
+          {
+            "id": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Ghi%20ch%C3%BA",
+            "header": "Ghi chú",
+            "columnIndex": 7,
+            "type": "Text"
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "com:ml",
+        "recipeId": "com",
+        "nodeId": "ml",
+        "targetTableId": "table:Kh%C3%A1ch%20h%C3%A0ng",
+        "lookupFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::Kh%C3%A1ch%20h%C3%A0ng",
+        "returnFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::M%E1%BB%A9c",
+        "source": {
+          "kind": "node",
+          "nodeId": "src"
+        },
+        "sourceKeyFieldId": "source:Jobs::Kh%C3%A1ch%20h%C3%A0ng",
+        "derivedFieldId": "derived.muc",
+        "derivedFieldLabel": "Mức"
+      },
+      {
+        "id": "pen:prate",
+        "recipeId": "pen",
+        "nodeId": "prate",
+        "targetTableId": "table:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t",
+        "lookupFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%B7%20l%E1%BB%87%20ph%E1%BA%A1t",
+        "returnFieldId": "derived.penalty_rate",
+        "source": {
+          "kind": "node",
+          "nodeId": "psrc"
+        },
+        "sourceKeyFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Job",
+        "derivedFieldId": "derived.penalty_rate",
+        "derivedFieldLabel": "Tỷ lệ phạt hiệu lực"
+      },
+      {
+        "id": "tax:ml",
+        "recipeId": "tax",
+        "nodeId": "ml",
+        "targetTableId": "table:Kh%C3%A1ch%20h%C3%A0ng",
+        "lookupFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::Kh%C3%A1ch%20h%C3%A0ng",
+        "returnFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::M%E1%BB%A9c",
+        "source": {
+          "kind": "node",
+          "nodeId": "src"
+        },
+        "sourceKeyFieldId": "source:Jobs::Kh%C3%A1ch%20h%C3%A0ng",
+        "derivedFieldId": "derived.muc",
+        "derivedFieldLabel": "Mức"
+      },
+      {
+        "id": "tax:prate",
+        "recipeId": "tax",
+        "nodeId": "prate",
+        "targetTableId": "table:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t",
+        "lookupFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%B7%20l%E1%BB%87%20ph%E1%BA%A1t",
+        "returnFieldId": "derived.penalty_rate",
+        "source": {
+          "kind": "node",
+          "nodeId": "psrc"
+        },
+        "sourceKeyFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Job",
+        "derivedFieldId": "derived.penalty_rate",
+        "derivedFieldLabel": "Tỷ lệ phạt hiệu lực"
+      }
+    ],
+    "issues": []
+  },
+  "bindings": {
+    "subject.id": "source:Nh%C3%A2n%20s%E1%BB%B1::M%C3%A3%20NV",
+    "subject.name": "source:Nh%C3%A2n%20s%E1%BB%B1::H%E1%BB%8D%20t%C3%AAn",
+    "subject.group": "source:Nh%C3%A2n%20s%E1%BB%B1::H%E1%BB%93%20s%C6%A1"
+  },
+  "fieldLabels": {},
+  "recipes": [
+    {
+      "id": "com",
+      "name": "COM Waterfall",
+      "component": "com",
+      "enabled": true,
+      "scope": "person",
+      "nodes": [
+        {
+          "id": "src",
+          "blockId": "source",
+          "inputs": {},
+          "config": {
+            "table": "table:Jobs",
+            "ownerFieldId": "source:Jobs::M%C3%A3%20NV"
+          }
+        },
+        {
+          "id": "ml",
+          "blockId": "map_lookup",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "src"
+            }
+          },
+          "config": {
+            "sourceKeyFieldId": "source:Jobs::Kh%C3%A1ch%20h%C3%A0ng",
+            "table": "table:Kh%C3%A1ch%20h%C3%A0ng",
+            "lookupFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::Kh%C3%A1ch%20h%C3%A0ng",
+            "returnFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::M%E1%BB%A9c",
+            "returnType": "Text",
+            "derivedFieldId": "derived.muc",
+            "derivedFieldLabel": "Mức",
+            "fallback": ""
+          }
+        },
+        {
+          "id": "tm",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "ml"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::Team",
+            "operator": "in",
+            "value": "General, New, KAE Admin, KAE Sale"
+          }
+        },
+        {
+          "id": "pd",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "tm"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::Tr%E1%BA%A1ng%20th%C3%A1i%20thu",
+            "operator": "eq",
+            "value": "Paid"
+          }
+        },
+        {
+          "id": "f1",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pd"
+            }
+          },
+          "config": {
+            "fieldId": "derived.muc",
+            "operator": "eq",
+            "value": "Mức 1"
+          }
+        },
+        {
+          "id": "s1",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "f1"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::GP"
+          }
+        },
+        {
+          "id": "f2",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pd"
+            }
+          },
+          "config": {
+            "fieldId": "derived.muc",
+            "operator": "eq",
+            "value": "Mức 2"
+          }
+        },
+        {
+          "id": "s2",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "f2"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::GP"
+          }
+        },
+        {
+          "id": "f3",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pd"
+            }
+          },
+          "config": {
+            "fieldId": "derived.muc",
+            "operator": "eq",
+            "value": "Mức 3"
+          }
+        },
+        {
+          "id": "s3",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "f3"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::GP"
+          }
+        },
+        {
+          "id": "new_customer_achieved",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "field",
+              "fieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::KH%20m%E1%BB%9Bi%20%C4%91%E1%BA%A1t"
+            },
+            "right": {
+              "kind": "literal",
+              "type": "Number",
+              "value": 0
+            }
+          },
+          "config": {
+            "operator": "+"
+          },
+          "meta": {
+            "canvas": {
+              "x": 846,
+              "y": 570
+            }
+          }
+        },
+        {
+          "id": "new_customer_delta",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "node",
+              "nodeId": "new_customer_achieved"
+            },
+            "right": {
+              "kind": "field",
+              "fieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::Ch%E1%BB%89%20ti%C3%AAu%20KH%20m%E1%BB%9Bi"
+            }
+          },
+          "config": {
+            "operator": "-"
+          },
+          "meta": {
+            "canvas": {
+              "x": 1068,
+              "y": 570
+            }
+          }
+        },
+        {
+          "id": "new_customer_adjustment",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "node",
+              "nodeId": "new_customer_delta"
+            },
+            "right": {
+              "kind": "literal",
+              "type": "Percent",
+              "value": 0.01
+            }
+          },
+          "config": {
+            "operator": "*"
+          },
+          "meta": {
+            "canvas": {
+              "x": 1282,
+              "y": 570
+            }
+          }
+        },
+        {
+          "id": "wf",
+          "blockId": "macro.waterfall",
+          "inputs": {
+            "gpLevel1": {
+              "kind": "node",
+              "nodeId": "s1"
+            },
+            "gpLevel2": {
+              "kind": "node",
+              "nodeId": "s2"
+            },
+            "gpLevel3": {
+              "kind": "node",
+              "nodeId": "s3"
+            },
+            "target": {
+              "kind": "field",
+              "fieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::Target%20qu%C3%BD"
+            },
+            "adjustment": {
+              "kind": "node",
+              "nodeId": "new_customer_adjustment"
+            }
+          },
+          "config": {
+            "rates": [
+              0.08,
+              0.12,
+              0.17
+            ]
+          }
+        }
+      ],
+      "output": {
+        "nodeId": "wf",
+        "type": "Money"
+      }
+    },
+    {
+      "id": "pen",
+      "name": "Phạt",
+      "component": "penalty",
+      "enabled": true,
+      "scope": "person",
+      "nodes": [
+        {
+          "id": "psrc",
+          "blockId": "source",
+          "inputs": {},
+          "config": {
+            "table": "table:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt",
+            "ownerFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::M%C3%A3%20NV"
+          }
+        },
+        {
+          "id": "prate",
+          "blockId": "map_rule_rate",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "psrc"
+            }
+          },
+          "config": {
+            "table": "table:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t",
+            "sourceJobFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Job",
+            "sourceTeamFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Team",
+            "sourceFactorFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Nh%C3%A2n%20t%E1%BB%91%20ph%E1%BA%A1t",
+            "sourceMonthsFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::S%E1%BB%91%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "rulePriorityFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C6%AFu%20ti%C3%AAn",
+            "ruleJobFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Job",
+            "ruleTeamFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Team",
+            "ruleFactorFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Nh%C3%A2n%20t%E1%BB%91%20ph%E1%BA%A1t",
+            "ruleMinMonthsFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%AB%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "ruleMaxMonthsFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C4%90%E1%BA%BFn%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "ruleRateFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%B7%20l%E1%BB%87%20ph%E1%BA%A1t",
+            "defaultRate": 0.01,
+            "derivedFieldId": "derived.penalty_rate",
+            "derivedFieldLabel": "Tỷ lệ phạt hiệu lực"
+          },
+          "meta": {
+            "canvas": {
+              "x": 278,
+              "y": 498
+            }
+          }
+        },
+        {
+          "id": "pbase",
+          "blockId": "map_arithmetic",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "prate"
+            }
+          },
+          "config": {
+            "leftMode": "field",
+            "leftFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Doanh%20thu%20sau%20thu%E1%BA%BF",
+            "leftLiteral": 0,
+            "leftLiteralType": "Number",
+            "operator": "*",
+            "rightMode": "field",
+            "rightFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::S%E1%BB%91%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "rightLiteral": 0,
+            "rightLiteralType": "Number",
+            "derivedFieldId": "derived.penalty_base",
+            "derivedFieldLabel": "Doanh thu × tháng"
+          }
+        },
+        {
+          "id": "pline",
+          "blockId": "map_arithmetic",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pbase"
+            }
+          },
+          "config": {
+            "leftMode": "field",
+            "leftFieldId": "derived.penalty_base",
+            "leftLiteral": 0,
+            "leftLiteralType": "Number",
+            "operator": "*",
+            "rightMode": "field",
+            "rightFieldId": "derived.penalty_rate",
+            "rightLiteral": 0,
+            "rightLiteralType": "Percent",
+            "derivedFieldId": "derived.penalty_line",
+            "derivedFieldLabel": "Phạt dòng tự tính"
+          }
+        },
+        {
+          "id": "psum",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pline"
+            }
+          },
+          "config": {
+            "fieldId": "derived.penalty_line"
+          }
+        }
+      ],
+      "output": {
+        "nodeId": "psum",
+        "type": "Money"
+      }
+    },
+    {
+      "id": "tax",
+      "name": "Thuế TNCN",
+      "component": "tax",
+      "enabled": true,
+      "scope": "person",
+      "nodes": [
+        {
+          "id": "src",
+          "blockId": "source",
+          "inputs": {},
+          "config": {
+            "table": "table:Jobs",
+            "ownerFieldId": "source:Jobs::M%C3%A3%20NV"
+          }
+        },
+        {
+          "id": "ml",
+          "blockId": "map_lookup",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "src"
+            }
+          },
+          "config": {
+            "sourceKeyFieldId": "source:Jobs::Kh%C3%A1ch%20h%C3%A0ng",
+            "table": "table:Kh%C3%A1ch%20h%C3%A0ng",
+            "lookupFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::Kh%C3%A1ch%20h%C3%A0ng",
+            "returnFieldId": "source:Kh%C3%A1ch%20h%C3%A0ng::M%E1%BB%A9c",
+            "returnType": "Text",
+            "derivedFieldId": "derived.muc",
+            "derivedFieldLabel": "Mức",
+            "fallback": ""
+          }
+        },
+        {
+          "id": "tm",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "ml"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::Team",
+            "operator": "in",
+            "value": "General, New, KAE Admin, KAE Sale"
+          }
+        },
+        {
+          "id": "pd",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "tm"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::Tr%E1%BA%A1ng%20th%C3%A1i%20thu",
+            "operator": "eq",
+            "value": "Paid"
+          }
+        },
+        {
+          "id": "f1",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pd"
+            }
+          },
+          "config": {
+            "fieldId": "derived.muc",
+            "operator": "eq",
+            "value": "Mức 1"
+          }
+        },
+        {
+          "id": "s1",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "f1"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::GP"
+          }
+        },
+        {
+          "id": "f2",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pd"
+            }
+          },
+          "config": {
+            "fieldId": "derived.muc",
+            "operator": "eq",
+            "value": "Mức 2"
+          }
+        },
+        {
+          "id": "s2",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "f2"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::GP"
+          }
+        },
+        {
+          "id": "f3",
+          "blockId": "filter",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pd"
+            }
+          },
+          "config": {
+            "fieldId": "derived.muc",
+            "operator": "eq",
+            "value": "Mức 3"
+          }
+        },
+        {
+          "id": "s3",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "f3"
+            }
+          },
+          "config": {
+            "fieldId": "source:Jobs::GP"
+          }
+        },
+        {
+          "id": "new_customer_achieved",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "field",
+              "fieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::KH%20m%E1%BB%9Bi%20%C4%91%E1%BA%A1t"
+            },
+            "right": {
+              "kind": "literal",
+              "type": "Number",
+              "value": 0
+            }
+          },
+          "config": {
+            "operator": "+"
+          },
+          "meta": {
+            "canvas": {
+              "x": 846,
+              "y": 570
+            }
+          }
+        },
+        {
+          "id": "new_customer_delta",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "node",
+              "nodeId": "new_customer_achieved"
+            },
+            "right": {
+              "kind": "field",
+              "fieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::Ch%E1%BB%89%20ti%C3%AAu%20KH%20m%E1%BB%9Bi"
+            }
+          },
+          "config": {
+            "operator": "-"
+          },
+          "meta": {
+            "canvas": {
+              "x": 1068,
+              "y": 570
+            }
+          }
+        },
+        {
+          "id": "new_customer_adjustment",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "node",
+              "nodeId": "new_customer_delta"
+            },
+            "right": {
+              "kind": "literal",
+              "type": "Percent",
+              "value": 0.01
+            }
+          },
+          "config": {
+            "operator": "*"
+          },
+          "meta": {
+            "canvas": {
+              "x": 1282,
+              "y": 570
+            }
+          }
+        },
+        {
+          "id": "wf",
+          "blockId": "macro.waterfall",
+          "inputs": {
+            "gpLevel1": {
+              "kind": "node",
+              "nodeId": "s1"
+            },
+            "gpLevel2": {
+              "kind": "node",
+              "nodeId": "s2"
+            },
+            "gpLevel3": {
+              "kind": "node",
+              "nodeId": "s3"
+            },
+            "target": {
+              "kind": "field",
+              "fieldId": "source:Nh%C3%A2n%20s%E1%BB%B1::Target%20qu%C3%BD"
+            },
+            "adjustment": {
+              "kind": "node",
+              "nodeId": "new_customer_adjustment"
+            }
+          },
+          "config": {
+            "rates": [
+              0.08,
+              0.12,
+              0.17
+            ]
+          }
+        },
+        {
+          "id": "psrc",
+          "blockId": "source",
+          "inputs": {},
+          "config": {
+            "table": "table:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt",
+            "ownerFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::M%C3%A3%20NV"
+          }
+        },
+        {
+          "id": "prate",
+          "blockId": "map_rule_rate",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "psrc"
+            }
+          },
+          "config": {
+            "table": "table:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t",
+            "sourceJobFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Job",
+            "sourceTeamFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Team",
+            "sourceFactorFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Nh%C3%A2n%20t%E1%BB%91%20ph%E1%BA%A1t",
+            "sourceMonthsFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::S%E1%BB%91%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "rulePriorityFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C6%AFu%20ti%C3%AAn",
+            "ruleJobFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Job",
+            "ruleTeamFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Team",
+            "ruleFactorFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::Nh%C3%A2n%20t%E1%BB%91%20ph%E1%BA%A1t",
+            "ruleMinMonthsFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%AB%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "ruleMaxMonthsFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::%C4%90%E1%BA%BFn%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "ruleRateFieldId": "source:Quy%20t%E1%BA%AFc%20ph%E1%BA%A1t::T%E1%BB%B7%20l%E1%BB%87%20ph%E1%BA%A1t",
+            "defaultRate": 0.01,
+            "derivedFieldId": "derived.penalty_rate",
+            "derivedFieldLabel": "Tỷ lệ phạt hiệu lực"
+          },
+          "meta": {
+            "canvas": {
+              "x": 278,
+              "y": 498
+            }
+          }
+        },
+        {
+          "id": "pbase",
+          "blockId": "map_arithmetic",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "prate"
+            }
+          },
+          "config": {
+            "leftMode": "field",
+            "leftFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::Doanh%20thu%20sau%20thu%E1%BA%BF",
+            "leftLiteral": 0,
+            "leftLiteralType": "Number",
+            "operator": "*",
+            "rightMode": "field",
+            "rightFieldId": "source:C%C3%B4ng%20n%E1%BB%A3%20chi%20ti%E1%BA%BFt::S%E1%BB%91%20th%C3%A1ng%20qu%C3%A1%20h%E1%BA%A1n",
+            "rightLiteral": 0,
+            "rightLiteralType": "Number",
+            "derivedFieldId": "derived.penalty_base",
+            "derivedFieldLabel": "Doanh thu × tháng"
+          }
+        },
+        {
+          "id": "pline",
+          "blockId": "map_arithmetic",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pbase"
+            }
+          },
+          "config": {
+            "leftMode": "field",
+            "leftFieldId": "derived.penalty_base",
+            "leftLiteral": 0,
+            "leftLiteralType": "Number",
+            "operator": "*",
+            "rightMode": "field",
+            "rightFieldId": "derived.penalty_rate",
+            "rightLiteral": 0,
+            "rightLiteralType": "Percent",
+            "derivedFieldId": "derived.penalty_line",
+            "derivedFieldLabel": "Phạt dòng tự tính"
+          }
+        },
+        {
+          "id": "psum",
+          "blockId": "scan_sum",
+          "inputs": {
+            "table": {
+              "kind": "node",
+              "nodeId": "pline"
+            }
+          },
+          "config": {
+            "fieldId": "derived.penalty_line"
+          }
+        },
+        {
+          "id": "base",
+          "blockId": "arithmetic",
+          "inputs": {
+            "left": {
+              "kind": "node",
+              "nodeId": "wf"
+            },
+            "right": {
+              "kind": "node",
+              "nodeId": "psum"
+            }
+          },
+          "config": {
+            "operator": "-"
+          }
+        },
+        {
+          "id": "tx",
+          "blockId": "macro.tax_dual",
+          "inputs": {
+            "taxableIncome": {
+              "kind": "node",
+              "nodeId": "base"
+            },
+            "hasLaborContract": {
+              "kind": "literal",
+              "type": "Boolean",
+              "value": false
+            }
+          },
+          "config": {
+            "rates": [
+              0.05,
+              0.1,
+              0.2,
+              0.3,
+              0.35
+            ],
+            "quickDeductions": [
+              0,
+              500000,
+              3500000,
+              9500000,
+              14500000
+            ],
+            "flatRate": 0.1
+          }
+        }
+      ],
+      "output": {
+        "nodeId": "tx",
+        "type": "Money"
+      }
+    }
+  ]
+}

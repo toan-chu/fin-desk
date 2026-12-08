@@ -1,0 +1,8 @@
+{
+  "name": "pyodide-check",
+  "private": true,
+  "description": "Chạy bộ phép thử debtor bên trong Pyodide (Python chạy trong trình duyệt).",
+  "type": "module",
+  "scripts": { "test": "node run.mjs ../../modules/debtor" },
+  "dependencies": { "pyodide": "0.27.8" }
+}

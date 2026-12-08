@@ -1,0 +1,45 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  TZ: Asia/Ho_Chi_Minh
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  debtor-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r modules/debtor/requirements.txt pytest
+      - name: Phép thử debtor (Python thường)
+        working-directory: modules/debtor
+        run: python -B -m pytest
+
+  debtor-pyodide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Phép thử debtor (Python trong trình duyệt)
+        working-directory: tools/pyodide-check
+        run: npm install && npm test
+
+  incentive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Phép thử khói incentive
+        working-directory: modules/incentive/tests
+        run: npm ci && npm test
