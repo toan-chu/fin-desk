@@ -3,7 +3,7 @@ Mạch: FD - fin-desk
 Nối tiếp:
 Người làm: claude
 Người soát: codex
-Trạng thái: chờ-soát
+Trạng thái: đóng-đạt
 Vòng: 1/2
 
 ## ĐỀ BÀI
@@ -80,7 +80,22 @@ Lượt 3 (incentive tách động cơ / giao diện, bản sao trong máy làm 
 [RUNTIME UNVERIFIED] Bước 2, 3 và 5, 6 chạy trên bản sao, không chạy trên máy Windows của user; GitHub Actions sẽ chạy lại cả ba khi user đẩy repo lên.
 Giả định kỹ thuật: xem ba khối trên.
 Soát:
-Kết quả:
+User miễn soát codex ngày 2026-12-09: "Codex ko cần soát đâu". Claude tự chạy lại kịch bản 2–5 trên máy user ngày 2026-12-09 (sau khi đã có các thay đổi của FD-02):
+```
+$ cd modules/debtor && python -B -m pytest -o addopts="" -p no:cacheprovider -q
+120 passed, 23 skipped in 114.19s (0:01:54)
+$ cd tools/pyodide-check && npm install && npm test
+exit=0 <testsuite name="pytest" errors="0" failures="0" skipped="22" tests="143" time="130.076" ...>
+$ cd modules/incentive/tests && npm ci && npm test
+  ✓ không có lỗi: 0
+ĐẠT toàn bộ tiêu chí.
+BỎ QUA kiểm thử phụ cấp: không tìm thấy file Excel phụ cấp có số liệu.
+$ git ls-files --others --cached --exclude-standard | grep -iE "\.(xlsx|xls|xlsm|csv|pdf|docx|json)$"
+3 file mẫu rỗng (Bang_cong_no_MAU_CHUAN.xlsx, allowance.xlsx, incentive.xlsx), package*.json, cấu hình preset incal cũ đã có từ commit 3c3f897
+```
+Kịch bản 1: tên module đã đổi theo user (`modules/debtor`, `modules/incentive`), đủ các thư mục còn lại.
+Kết quả: ĐẠT
+-- claude - 2026-12-09 13:20 UTC+7
 
 ## HISTORY
 ### 2026-12-08

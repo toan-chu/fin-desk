@@ -3,8 +3,8 @@
 Bàn làm việc trên web của phòng Tài chính (FIN) Trustana Việt Nam.
 Gồm hai chức năng chuyển từ máy FIN lên web:
 
-- Công nợ tuần (weekly debtor): FIN nộp 6 file MISA/SMS, bấm chạy; Python chạy ngay trong trình duyệt (Pyodide); báo cáo và dashboard theo quyền từng người nằm trên SharePoint.
-- Incentive và phụ cấp (incal): Excel tính, web đọc số đã tính, FIN chốt kỳ, xuất phiếu PDF.
+- Công nợ tuần (weekly debtor): FIN thả 6 file MISA/SMS vào thư mục `debtor/` trên SharePoint, bấm Chạy trên web; Python chạy ngay trong trình duyệt (Pyodide, `modules/debtor/pipeline.py`); báo cáo là một file Excel trên SharePoint, Sales ghi lý do qua web.
+- Incentive và phụ cấp (incal): tạm hoãn.
 
 Dữ liệu thật chỉ nằm trên SharePoint. Repo công khai, chỉ chứa code.
 

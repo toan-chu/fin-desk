@@ -33,6 +33,16 @@ jobs:
         working-directory: tools/pyodide-check
         run: npm install && npm test
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Phép thử web (đọc báo cáo, lý do Sales, quyền, Teams; SharePoint giả)
+        run: node --test "web/tests/*.test.mjs"
+
   incentive:
     runs-on: ubuntu-latest
     steps:

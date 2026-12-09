@@ -71,7 +71,9 @@ Sai thì làm lại: <những gì phải làm lại>
 - Repo này công khai. Dữ liệu tài chính thật chỉ nằm trên SharePoint; không đưa file Excel, JSON số liệu, PDF phiếu hay ảnh có số liệu thật vào git.
 - Ngoại lệ được đưa lên git: file mẫu rỗng (`modules/debtor/template/Bang_cong_no_MAU_CHUAN.xlsx`, `modules/incentive/templates/*.xlsx`).
 - Không ghi client secret, mật khẩu hay token vào repo. Client ID và tenant ID của app Entra không phải bí mật, được ghi trong `web/config.js`.
-- Ai được xem gì do quyền SharePoint quyết định, không do code web quyết định. Web chỉ hiển thị những gì SharePoint cho người đang đăng nhập đọc.
+- Quyền SharePoint chia theo file, không theo dòng. Báo cáo công nợ tuần là một file Excel duy nhất mà Sales, CEO, FIN và user cùng có quyền sửa; web chỉ lọc để Sales thấy và sửa lý do ở dòng khách của mình. Đây là lọc cho tiện, không phải chặn xem (user duyệt 2026-12-09).
+- Thư mục `raw/` và `master/` của workspace công nợ chỉ FIN, CEO và user được vào.
+- Mọi chỉnh sửa dữ liệu qua web phải để lại lịch sử trên SharePoint: ai sửa, lúc nào, giá trị cũ và giá trị mới.
 
 ### Code tính toán
 - `modules/debtor/wr/` (động cơ tính) được chuyển nguyên từ repo `weekly-debtor`; `job.py` và `actions.py` là vỏ đã đổi tên từ `runner.py` và `tools/lenh.py`. Mọi thay đổi logic tính phải có phiếu riêng và phải chạy đạt bộ phép thử bằng cả Python thường lẫn Pyodide (`tools/pyodide-check`).

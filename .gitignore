@@ -17,6 +17,7 @@ log/
 outputs/
 tmp/
 settings.json
+_site/
 
 # Máy và công cụ
 __pycache__/

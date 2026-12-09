@@ -5,28 +5,96 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fin-desk</title>
   <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.30.0/lib/msal-browser.min.js"
+          integrity="sha384-RGxxfG5yRS8DLU7ZJ8OoLhbV/BsJFHyPuMVHrTLbpj3t5Z15LnviJmaznKY/a7LZ" crossorigin="anonymous"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f5fa; color: #2b1d4d; }
-    main { text-align: center; }
-    button { margin-top: 16px; border: 1px solid #4d148c; background: #fff; color: #4d148c; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+    :root { --ink: #2b1d4d; --brand: #4d148c; --muted: #6b6480; --line: #e4e0ee; --bg: #f6f5fa; --good: #1f7a4d; --bad: #b42318; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+    header { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+    header h1 { font-size: 16px; margin: 0; } header .sub { color: var(--muted); }
+    header .sp { flex: 1; }
+    main { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; }
+    section.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+    h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 12px; } h2 .sp { flex: 1; }
+    button, select { font: inherit; border-radius: 6px; padding: 6px 14px; border: 1px solid var(--brand); background: #fff; color: var(--brand); cursor: pointer; }
+    button.primary { background: var(--brand); color: #fff; }
+    button:disabled { opacity: .45; cursor: default; }
+    a { color: var(--brand); }
+    table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 500; } .num { text-align: right; white-space: nowrap; }
+    .muted { color: var(--muted); } .good { color: var(--good); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+    ol#steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+    ol#steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); }
+    li.doing { color: var(--ink); } li.doing .dot { border-color: var(--brand); animation: pulse 1s infinite; }
+    li.done { color: var(--ink); } li.done .dot { background: var(--good); border-color: var(--good); }
+    li.fail .dot { background: var(--bad); border-color: var(--bad); } li.fail { color: var(--bad); }
+    @keyframes pulse { 50% { opacity: .3; } }
+    pre { white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 6px; max-height: 320px; overflow: auto; }
+    #signin-box { text-align: center; padding: 40px 20px; }
+    nav.tabs { display: flex; gap: 4px; margin-bottom: -16px; }
+    nav.tabs button { border-radius: 8px 8px 0 0; border-bottom: none; padding: 8px 18px; }
+    nav.tabs button.on { background: var(--brand); color: #fff; }
+    input[type=search] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 240px; }
+    .scroll { overflow-x: auto; }
+    table.reasons td { vertical-align: top; }
+    table.reasons td.last { color: var(--muted); max-width: 220px; white-space: pre-wrap; }
+    table.reasons td.reason { min-width: 280px; }
+    table.reasons textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+    table.reasons textarea[readonly] { background: var(--bg); }
+    table.reasons td.reason button { margin-top: 4px; padding: 4px 12px; }
+    .note { font-size: 12px; margin-top: 4px; } .note.good { color: var(--good); } .note.bad { color: var(--bad); }
+    select.need { border-color: var(--bad); }
   </style>
 </head>
 <body>
-  <main>
-    <h1>fin-desk</h1>
-    <p data-vi="Bàn làm việc của phòng Tài chính — đang dựng." data-en="Finance team desk — under construction."></p>
+  <header>
+    <h1>fin-desk</h1><span class="sub" data-t="title"></span>
+    <span class="sp"></span>
+    <span id="who" class="muted"></span>
+    <button id="signout" type="button" data-t="signout" hidden></button>
     <button id="lang" type="button"></button>
+  </header>
+  <main>
+    <section class="card" id="signin-box" hidden>
+      <p data-t="signinHint"></p>
+      <button id="signin" class="primary" type="button" data-t="signin"></button>
+    </section>
+    <section class="card" id="fatal-box" hidden><p class="bad" id="fatal"></p></section>
+    <div id="desk" hidden style="display: contents">
+      <nav class="tabs" id="tabs" hidden>
+        <button type="button" data-tab="run" data-t="tabRun"></button>
+        <button type="button" data-tab="reasons" data-t="tabReasons"></button>
+      </nav>
+      <div id="pane-run" style="display: contents">
+      <section class="card">
+        <h2><span data-t="folder"></span><span class="sp"></span>
+          <a id="open" target="_blank" rel="noopener" data-t="open"></a>
+          <button id="refresh" type="button" data-t="refresh"></button></h2>
+        <div id="files"></div>
+      </section>
+      <section class="card">
+        <h2 data-t="runTitle"></h2>
+        <p class="muted" data-t="runHint"></p>
+        <div class="row"><button id="run" class="primary" type="button" data-t="run"></button></div>
+        <p class="muted" data-t="rerunHint"></p>
+        <div class="row"><select id="week"></select><button id="rerun" type="button" data-t="rerun"></button></div>
+      </section>
+      <section class="card">
+        <h2><span data-t="progress"></span><span class="sp"></span><span id="busy" class="muted" data-t="busy" hidden></span></h2>
+        <ol id="steps"></ol>
+      </section>
+      <section class="card">
+        <h2 data-t="result"></h2>
+        <div id="outcome"></div>
+      </section>
+      </div>
+      <div id="pane-reasons" style="display: contents"></div>
+    </div>
   </main>
-  <script>
-    // Trang chờ. Giao diện thật lấy từ artifact Claude Design ở phiếu sau.
-    let lang = "vi";
-    function render() {
-      document.documentElement.lang = lang;
-      document.querySelectorAll("[data-vi]").forEach((el) => { el.textContent = el.dataset[lang]; });
-      document.getElementById("lang").textContent = lang === "vi" ? "English" : "Tiếng Việt";
-    }
-    document.getElementById("lang").onclick = () => { lang = lang === "vi" ? "en" : "vi"; render(); };
-    render();
-  </script>
+  <script type="module" src="app/main.js"></script>
 </body>
 </html>

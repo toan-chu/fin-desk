@@ -1,10 +1,11 @@
 name: pages
 
-# Đưa thư mục web/ lên GitHub Pages mỗi khi có thay đổi trên nhánh main.
+# Dựng _site/ (web/ + mã Python của modules/debtor mà trình duyệt cần) rồi đưa lên GitHub Pages
+# mỗi khi có thay đổi trên nhánh main.
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "modules/debtor/**", "tools/build-site.mjs", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,9 +25,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tools/build-site.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
