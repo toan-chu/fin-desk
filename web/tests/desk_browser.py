@@ -87,9 +87,23 @@ def fits(page, label):
 def access(page, lang, width):
     """Tab Phân quyền: gợi ý tên, bỏ qua tên không phải Sales, chọn quản lý, lưu một lần."""
     tab(page, "people")
-    minh = page.locator('.people-table tr[data-name="Minh Cao"]')
-    expect(minh.locator("input[data-kind=sales]")).to_have_class(re.compile("suggested"))
-    expect(minh.locator("input[data-kind=sales]")).to_have_value("Minh Cao")
+    # danh bạ kiểu thật: không tự điền; mở ô thì hai tài khoản trùng tên gọi "minh" đứng đầu, trước "Bỏ qua"
+    minh = page.locator('.people-table tr[data-name="Cao Văn Minh"] input[data-kind=sales]')
+    expect(minh).to_have_class(re.compile("need-link"))
+    expect(minh).to_have_value("")
+    minh.click()
+    options = page.locator(f"#{minh.get_attribute('aria-controls')} [role=option]")
+    expect(options.nth(0)).to_contain_text("max.minh@example.test")
+    expect(options.nth(1)).to_contain_text("mia.minh@example.test")
+    expect(options.nth(0)).to_contain_text("Trùng tên gọi" if lang == "vi" else "Same given name")
+    expect(options.nth(2)).to_contain_text("Bỏ qua" if lang == "vi" else "Skip")
+    expect(options.nth(3)).not_to_contain_text("Trùng tên gọi" if lang == "vi" else "Same given name")
+    check(page, f"Picker match {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-05", "04_trung-ten-goi-vi")
+    minh.press("ArrowDown")
+    minh.press("Enter")
+    expect(minh).to_have_value("Max | Demo")
     admin = page.locator('.people-table tr[data-name="Admin"] input[data-kind=sales]')
     expect(admin).to_have_class(re.compile("need-link"))
     admin.click()
@@ -114,7 +128,7 @@ def access(page, lang, width):
     expect(page.locator(".people-status")).to_contain_text("Đã lưu" if lang == "vi" else "saved")
     saved = page.evaluate("({ s: demo.salesmen(), t: demo.team() })")
     assert saved["s"]["names"]["Admin"] == {"skip": True}, saved["s"]["names"]["Admin"]
-    assert saved["s"]["names"]["Minh Cao"]["upn"] == "demo10@example.test"
+    assert saved["s"]["names"]["Cao Văn Minh"]["upn"] == "max.minh@example.test"
     assert saved["t"]["managers"]["demo5@example.test"]["upn"] == "salesleader@example.test"
     expect(page.locator(".people-names .chip.good")).to_contain_text("11/11")
 

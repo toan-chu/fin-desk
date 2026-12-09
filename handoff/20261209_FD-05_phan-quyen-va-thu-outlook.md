@@ -32,6 +32,8 @@ Tuyệt đối không: gửi thư hay tin thật, cấp quyền thật trong lú
 - [x] Tab mặc định theo vai, không nhớ tab cũ
 - [x] Phép thử Node, trang thử, ảnh trong `shots/`
 - [ ] User cấp quyền Delegated `Mail.Send` cho app `fin-desk` (Grant admin consent)
+- [x] Sau soát (user chọn hướng A, 09/12): ô chọn tài khoản đưa người có email trùng tên gọi lên đầu, có nhãn "Trùng tên gọi", không tự điền
+- [x] Danh bạ giả đặt tên theo kiểu danh bạ thật (tên tiếng Anh, email "<tênanh>.<têngọi>@"), phép thử Node và trình duyệt theo đó
 
 ## AUDIT
 Báo cáo của người làm:
@@ -95,7 +97,31 @@ Vì sao chọn: giống hành vi FD-03 đã chốt; luôn phải xác nhận tr�
 Sai thì làm lại: `notify` nhận danh sách người cần gửi lại, giao diện thêm nút "Gửi cho người chưa nhận".
 -- claude - 2026-12-09 20:35 UTC+7
 Soát:
-Kết quả:
+User miễn codex soát ("Ko cần codex, đã commit push", 09/12 tối). Claude soát thay: chạy lại kịch bản trên SharePoint giả (kết quả ở trên) và xem trang Pages thật bản commit 8c956c1 bằng Chrome của user, chỉ đọc, không bấm nút nào ghi. GitHub Actions 8c956c1: `tests` success, `pages` success.
+Trên trang thật:
+- Đăng nhập xong mở thẳng tab Chạy tuần (kịch bản 1 đạt).
+- Tab Phân quyền nạp được: 11 tên trên báo cáo W49, danh bạ 28 tài khoản, Head FIN và người nhận thư tổng hợp đang trống, nút Lưu tắt khi chưa đổi gì. Tab Lý do Sales bước ① hiện "0/11 · Còn 11 tên chưa nối", bước ③ "Chưa mở cho Sales".
+- Phát hiện: gợi ý nối tên ra 0/11 trên dữ liệu thật. Báo cáo ghi họ tên tiếng Việt đầy đủ (4–5 chữ), còn danh bạ dùng tên tiếng Anh dạng "<Tên> | TRUSTANA", email "<tênanh>.<têngọi>@…", trường givenName và surname mỗi trường một chữ không dấu, jobTitle và department trống. Không trường nào chứa họ tên tiếng Việt nên luật gợi ý hiện tại không bao giờ khớp. Thử khớp tên gọi (chữ cuối của họ tên) với phần sau dấu chấm của email: 4/10 tên ra đúng một tài khoản, 6/10 ra hai tài khoản. Trang giả đã che lỗi này vì danh bạ giả dùng đúng tên trên báo cáo.
+- Kỳ vọng chính "không phải nối lại mỗi tuần" vẫn đạt: nối một lần thì lưu ở `salesmen.json`, các tuần sau chỉ hiện tên mới. Phần gợi ý không giúp được lần nối đầu với danh bạ này.
+- Gửi thật (Teams + thư) chưa đo: app chưa có quyền `Mail.Send`, và gửi thật cần user bấm.
+Kết quả: KHÔNG ĐO ĐƯỢC phần gửi thật (chưa cấp `Mail.Send`; chờ user và Ranee chạy W49 thật). Phần đọc trên trang thật đạt, trừ gợi ý nối tên 0/11 (ghi ở trên, chờ user chọn hướng sửa).
+-- claude - 2026-12-09 21:29 UTC+7
+
+Bổ sung của người làm sau soát (user chọn hướng A: "A: đưa lên đầu"):
+- Đã làm: thêm `givenNameMatches(name, directory)` trong `web/app/people.js` (chữ cuối của họ tên, bỏ dấu, so với phần sau dấu chấm cuối của email; tên một chữ thì không đoán). `account-picker.js` nhận thêm `prefer(input)`: những người đó đứng đầu danh sách, trước cả "Bỏ qua", có nhãn "Trùng tên gọi" / "Same given name", không tự được chọn. `people-view.js` truyền `prefer` cho ô tài khoản của từng tên Sales. `suggestLinks` (tự điền) giữ nguyên: trùng tên gọi không đủ để tự điền.
+- File đổi: `web/app/people.js`, `web/app/account-picker.js`, `web/app/people-view.js`, `web/app/desk.css` (một dòng cho nhãn), `web/tests/people-mail.test.mjs`, `web/tests/desk.mjs` (tên cuối thành "Cao Văn Minh", danh bạ có "Max | Demo" `max.minh@` và "Mia | Demo" `mia.minh@`), `web/tests/desk_browser.py`.
+- File mới: `handoff/shots/20261209_FD-05_04_trung-ten-goi-vi.png` (trang giả, không có dữ liệu thật).
+- Lệnh và kết quả:
+  `node --test "web/tests/*.test.mjs"` → `ℹ tests 48 · ℹ pass 48 · ℹ fail 0`
+  `cd modules/debtor && python -B -m pytest -p no:cacheprovider -o addopts="" -q` → `122 passed, 23 skipped in 99.76s`
+  `python -B web/tests/desk_browser.py` → `PASS: FIN 6 flows (access, preview, mail, overview) · Sales 6 flows · empty, complete, missing and fatal in both languages` (2 lần, vi/en × 1280, 1440, 375)
+- Làm hỏng thử: (1) khớp phần trước dấu chấm thay vì phần sau → phép thử Node đỏ (`✖ trùng tên gọi...`); (2) ô chọn không đưa ai lên đầu → phép thử trình duyệt đỏ (`Locator expected to contain text 'max.minh@example.test'`, thấy "Bỏ qua (không phải Sales)"). Trả lại mã cũ, xanh lại.
+- Trên danh bạ thật (bản trên máy, đăng nhập SSO của user, chỉ mở ô chọn rồi đóng, không chọn, không lưu): 10/10 tên Sales có người trùng tên gọi ở đầu danh sách, 4 tên ra 1 người, 6 tên ra 2 người; "Admin" không có ai, "Bỏ qua" đứng đầu; không ô nào tự điền; nút Lưu vẫn tắt.
+- Lệch so với đề bài: không.
+[GIẢ ĐỊNH KỸ THUẬT] Khớp chữ cuối của họ tên với phần sau dấu chấm cuối của email, chỉ để xếp lên đầu, không tự điền.
+Vì sao chọn: danh bạ công ty không có trường nào chứa họ tên tiếng Việt; email "<tênanh>.<têngọi>@" là chỗ duy nhất mang tên gọi; 6/10 tên trùng hai người nên tự điền có thể cấp quyền nhầm người.
+Sai thì làm lại: hàm `givenNameMatches` và phép thử của nó; nếu công ty đổi cách đặt email hoặc điền họ tên vào danh bạ thì đổi luật khớp, ô chọn giữ nguyên.
+-- claude - 2026-12-09 21:44 UTC+7
 
 ## HISTORY
 ### 2026-12-09
@@ -103,3 +129,13 @@ Failure: khi thử trên trang giả bắt được 2 lỗi trước khi giao: �
 Báo lỗi giả: không
 Lessons: phần xem trước phải gọi đúng hàm của phần làm thật, không chép lại; phép thử làm hỏng phải kiểm file đã thật sự đổi trước khi chạy (một lần thay chuỗi không khớp đã cho kết quả "vẫn đạt" giả).
 -- claude - 2026-12-09 20:35 UTC+7
+### 2026-12-09 (21:29)
+Failure: gợi ý nối tên ra 0/11 trên danh bạ thật, vì danh bạ dùng tên tiếng Anh còn báo cáo dùng họ tên tiếng Việt; trang giả không bắt được vì danh bạ giả trùng tên báo cáo.
+Báo lỗi giả: không
+Lessons: dữ liệu giả phải mô phỏng đúng hình dạng dữ liệu thật (cách đặt tên trong danh bạ), không chỉ đúng cấu trúc; tính năng ghép dữ liệu phải thử một lần chỉ đọc trên dữ liệu thật trước khi coi là xong.
+-- claude - 2026-12-09 21:29 UTC+7
+### 2026-12-09 (21:44)
+Failure: không. Sửa gợi ý theo hướng A, danh bạ thật 10/10 tên có người trùng tên gọi ở đầu ô chọn.
+Báo lỗi giả: không
+Lessons: khi khớp dữ liệu người thật không chắc chắn, đưa ứng viên lên đầu cho người dùng chọn thay vì tự điền.
+-- claude - 2026-12-09 21:44 UTC+7

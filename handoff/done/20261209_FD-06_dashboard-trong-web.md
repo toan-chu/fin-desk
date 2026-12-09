@@ -3,7 +3,7 @@ Mạch: FD - Fin Desk
 Nối tiếp: FD-04
 Người làm: claude
 Người soát: codex
-Trạng thái: chờ-soát
+Trạng thái: đóng-đạt
 Vòng: 1/2
 
 ## ĐỀ BÀI
@@ -85,7 +85,15 @@ Vì sao chọn: không có máy chủ; số luôn khớp file; lý do Sales mớ
 Sai thì làm lại: nếu chậm, thêm bước xuất JSON số liệu khi chạy tuần và tab đọc JSON đó.
 -- claude - 2026-12-09 20:35 UTC+7
 Soát:
-Kết quả:
+User miễn codex soát ("Ko cần codex, đã commit push", 09/12 tối). Claude soát thay: chạy lại kịch bản trên SharePoint giả (kết quả ở trên) và xem trang Pages thật bản commit 8c956c1 bằng Chrome của user, chỉ đọc, không bấm nút nào ghi. GitHub Actions 8c956c1: `tests` success, `pages` success.
+Trên báo cáo W49 thật (đăng nhập SSO, vai Toàn bộ, cửa sổ 1280×665):
+- Tab Tổng quan đọc xong sau 1,5 giây; kỳ 28/11 – 04/12/2026; câu tóm tắt, 4 ô số đều có số, biểu đồ xu hướng hiện.
+- Mục Khách hàng 67/67 khách (đúng số dòng W49 đã biết); bấm khách mở chi tiết, đủ 7 dấu hiệu. Sales 12 dòng, Rủi ro 3 thẻ, Phải trả & dòng tiền 7 thẻ; không mục nào báo lỗi hay thiếu sheet; không cuộn ngang.
+- Đối chiếu: ô Tổng phải thu (từ sheet Summary) trừ tổng cột Tổng nợ của 67 khách = 0; ô Quá hạn trừ tổng cột Quá hạn = 0.
+- Console không lỗi. Ô chọn tuần chỉ có W49 vì `reports.json` thật mới có một tuần; đổi tuần đã thử trên trang giả (W49 ↔ W48).
+Không chụp ảnh trang thật (repo công khai, số liệu thật).
+Kết quả: ĐẠT
+-- claude - 2026-12-09 21:29 UTC+7
 
 ## HISTORY
 ### 2026-12-09

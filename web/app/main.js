@@ -1,5 +1,6 @@
-// Fin Desk: khung trang, ngôn ngữ, các tab và tab Chạy tuần.
-// Người thấy hết (đọc được master/): Chạy tuần | Tổng quan | Lý do Sales | Phân quyền, mở đầu ở Chạy tuần.
+// Fin Desk: khung trang, ngôn ngữ, tab lớn, các tab của Công nợ và tab Chạy tuần.
+// Tab lớn (FD-09): Công nợ luôn có; Incentive, PnL chỉ hiện với người mở được thư mục SharePoint của nó (modules.js).
+// Người thấy hết (đọc được master/): Chạy tuần | Credit Dashboard | Lý do Sales | Phân quyền, mở đầu ở Chạy tuần.
 // Sales: Tổng quan | Lý do trễ hạn, mở đầu ở Tổng quan. Tab không nhớ theo lần trước.
 // Chữ của nền tảng có hai bản vi/en; tên file và nhật ký động cơ là nội dung, giữ nguyên.
 import { initAuth, login, logout, getToken, currentAccount } from "./auth.js";
@@ -10,11 +11,14 @@ import { createReasonsView } from "./reasons-view.js";
 import { createOverviewView } from "./overview-view.js";
 import { createSalesOverviewView } from "./sales-overview-view.js";
 import { createPeopleView } from "./people-view.js";
+import { MODULES, visibleModules } from "./modules.js";
 import { loader, setSegment } from "./view-controls.js";
 
 const T = {
   vi: {
-    tabRun: "Chạy tuần", tabOverview: "Tổng quan", tabReasons: "Lý do Sales", tabReasonsSales: "Lý do trễ hạn", tabPeople: "Phân quyền", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
+    tabRun: "Chạy tuần", tabOverview: "Tổng quan", tabOverviewFull: "Credit Dashboard",
+    modules: { debtor: "Công nợ", incentive: "Incentive", pnl: "PnL" }, modulesNav: "Mảng việc",
+    moduleEmpty: "Chưa có nội dung. Tab này chỉ hiện với người mở được thư mục {path} trên SharePoint.", tabReasons: "Lý do Sales", tabReasonsSales: "Lý do trễ hạn", tabPeople: "Phân quyền", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
     language: "Ngôn ngữ", tabs: "Công nợ tuần", fullRole: "Toàn bộ", salesRole: "Sales",
     signinHint: "Đăng nhập bằng tài khoản Microsoft của công ty để xem báo cáo công nợ tuần.",
     loadingSession: "Đang kiểm tra đăng nhập…", loadingDesk: "Đang đọc quyền và tuần đã mở…", loadingFiles: "Đang đọc thư mục SharePoint…",
@@ -49,7 +53,9 @@ const T = {
     },
   },
   en: {
-    tabRun: "Run week", tabOverview: "Overview", tabReasons: "Sales reasons", tabReasonsSales: "Late-payment reasons", tabPeople: "Access", signin: "Sign in with Microsoft", signout: "Sign out",
+    tabRun: "Run week", tabOverview: "Overview", tabOverviewFull: "Credit Dashboard",
+    modules: { debtor: "Receivables", incentive: "Incentive", pnl: "PnL" }, modulesNav: "Work areas",
+    moduleEmpty: "No content yet. This tab only shows for people who can open the {path} folder on SharePoint.", tabReasons: "Sales reasons", tabReasonsSales: "Late-payment reasons", tabPeople: "Access", signin: "Sign in with Microsoft", signout: "Sign out",
     language: "Language", tabs: "Weekly receivables", fullRole: "Full access", salesRole: "Sales",
     signinHint: "Sign in with your company Microsoft account to view the weekly receivables report.",
     loadingSession: "Checking your sign-in…", loadingDesk: "Reading access and the open week…", loadingFiles: "Reading the SharePoint folder…",
@@ -94,6 +100,8 @@ let view = null;
 let overview = null;
 let people = null;
 let tab = null;   // null: theo vai trò (Chạy tuần cho người thấy hết, Tổng quan cho Sales)
+let modules = ["debtor"];   // tab lớn người này thấy; Incentive, PnL thêm vào sau khi kiểm quyền thư mục
+let moduleKey = "debtor";
 const TABS = { all: ["run", "overview", "reasons", "people"], sales: ["overview", "reasons"] };
 const loadedTabs = new Set();
 let state = { listing: null, steps: {}, outcome: null, busy: false, error: null };
@@ -120,6 +128,14 @@ function renderStatic() {
   $("#week").setAttribute("aria-label", t("rerun"));
   $("#role").textContent = t(sales?.role === "all" ? "fullRole" : "salesRole");
   $('[data-tab="reasons"]').textContent = t(sales && sales.role !== "all" ? "tabReasonsSales" : "tabReasons");
+  $('[data-tab="overview"]').textContent = t(sales?.role === "all" ? "tabOverviewFull" : "tabOverview");
+  $("#modules").setAttribute("aria-label", t("modulesNav"));
+  document.querySelectorAll("[data-module]").forEach((b) => { b.textContent = t("modules." + b.dataset.module); });
+  for (const k of MODULES.slice(1)) {
+    const pane = $("#pane-" + k);
+    pane.querySelector("h2").textContent = t("modules." + k);
+    pane.querySelector("p").textContent = fmt(t("moduleEmpty"), { path: cfgPath(k) });
+  }
   setSegment($("#lang"), "lang", lang);
   renderFatal();
 }
@@ -175,15 +191,34 @@ function renderRun() {
   box.innerHTML = parts.join("");
 }
 
+const cfgPath = (k) => (sales?.sp || cfg?.sharepoint)?.[k]?.workspace || k;
+
+function renderModules() {
+  if (!modules.includes(moduleKey)) moduleKey = "debtor";
+  const nav = $("#modules");
+  nav.hidden = !sales || modules.length < 2;
+  const shown = [...nav.querySelectorAll("[data-module]")].filter((b) => modules.includes(b.dataset.module));
+  nav.querySelectorAll("[data-module]").forEach((b) => {
+    b.hidden = !modules.includes(b.dataset.module);
+    b.setAttribute("aria-pressed", String(b.dataset.module === moduleKey));
+  });
+  nav.style.setProperty("--count", shown.length);
+  nav.style.setProperty("--selected", Math.max(0, shown.findIndex((b) => b.dataset.module === moduleKey)));
+  for (const k of MODULES.slice(1)) $("#pane-" + k).hidden = moduleKey !== k;
+}
+
 function renderTabs() {
+  renderModules();
   const role = sales?.role === "all" ? "all" : "sales";
   const list = TABS[role];
   if (!list.includes(tab)) tab = list[0];
   const nav = $("#tabs");
-  nav.hidden = !sales;
+  const debtor = moduleKey === "debtor";
+  nav.hidden = !sales || !debtor;
   nav.querySelectorAll("[data-tab]").forEach((b) => { b.hidden = !list.includes(b.dataset.tab); });
   nav.style.setProperty("--count", list.length);
-  for (const k of ["run", "overview", "reasons", "people"]) $("#pane-" + k).hidden = tab !== k;
+  for (const k of ["run", "overview", "reasons", "people"]) $("#pane-" + k).hidden = !debtor || tab !== k;
+  if (!debtor) return;
   // glider theo thứ tự nút đang hiện
   nav.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
   nav.style.setProperty("--selected", list.indexOf(tab));
@@ -242,6 +277,7 @@ export async function start({
     return new SalesDesk(cfg, graph, await graph.me());
   },
   getDesk = () => new DebtorDesk(cfg, getToken), pageUrl = cfg?.entra.redirectUri,
+  getModules = (s) => visibleModules(s.sp, (path) => s.tryPath(path)),
 } = {}) {
   tab = initialTab;
   renderStatic();
@@ -268,6 +304,12 @@ export async function start({
     if (!b) return;
     showTab(b.dataset.tab);
   };
+  $("#modules").onclick = (e) => {
+    const b = e.target.closest("[data-module]");
+    if (!b || b.dataset.module === moduleKey) return;
+    moduleKey = b.dataset.module;
+    renderTabs();
+  };
   try {
     sales = await getSales();
     await sales.open();
@@ -293,6 +335,8 @@ export async function start({
     $("#page-loader").hidden = true;
     $("#desk").hidden = false;
     view.load().catch(showFatal);
+    // kiểm quyền thư mục của tab lớn song song, không chặn trang; lỗi thì chỉ còn Công nợ
+    getModules(sales).then((list) => { modules = list; renderStatic(); renderTabs(); }).catch(() => {});
     if (sales.role !== "all") return;
     desk = getDesk();
     $("#refresh").onclick = () => refresh().catch(showFatal);

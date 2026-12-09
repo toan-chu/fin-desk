@@ -35,6 +35,21 @@ export function suggestLinks(names, directory, map = {}) {
   return Object.fromEntries(Object.entries(found).filter(([, u]) => count[lc(u.upn)] === 1).map(([n, u]) => [n, person(u)]));
 }
 
+/**
+ * Tài khoản có tên gọi trùng tên gọi trên báo cáo, để đưa lên đầu ô chọn (không tự điền).
+ * Danh bạ công ty đặt tên tiếng Anh, email "<tênanh>.<têngọi>@", còn báo cáo ghi họ tên tiếng Việt:
+ * khớp chữ cuối của họ tên (bỏ dấu) với phần sau dấu chấm cuối của email. Tên một chữ thì không đoán.
+ */
+export function givenNameMatches(name, directory) {
+  const w = words(name);
+  if (w.length < 2) return [];
+  const given = w.at(-1);
+  return (directory || []).filter((u) => {
+    const local = String(u.upn || "").split("@")[0];
+    return local.includes(".") && fold(local.split(".").at(-1)) === given;
+  });
+}
+
 /** team.json luôn có đủ ba phần, mỗi người có upn chữ thường. */
 export function normTeam(raw) {
   const list = (x) => (Array.isArray(x) ? x.filter((p) => p?.upn).map(person) : []);

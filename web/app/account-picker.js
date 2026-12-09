@@ -1,9 +1,10 @@
 // Ô chọn tài khoản trong danh bạ: gõ để lọc, ↑ ↓ Enter để chọn, Esc để đóng. Dùng cho mọi ô chọn người ở tab Phân quyền.
 // Mỗi ô là <input role="combobox" data-picker="..."> đứng ngay trước <div role="listbox" class="map-options">.
-// data-skip trên ô thêm lựa chọn "Bỏ qua" ở đầu danh sách.
+// data-skip trên ô thêm lựa chọn "Bỏ qua" ở đầu danh sách. prefer(input) trả về những người nên đứng đầu
+// (ví dụ trùng tên gọi): họ hiện trước cả "Bỏ qua", có nhãn riêng, nhưng không tự được chọn.
 import { escapeHtml as esc, fold } from "./view-controls.js";
 
-export function attachAccountPicker(root, { directory, labels, onPick, onClose }) {
+export function attachAccountPicker(root, { directory, labels, onPick, onClose, prefer }) {
   let combo = null, choice = -1, choices = [];
 
   function close() {
@@ -32,12 +33,16 @@ export function attachAccountPicker(root, { directory, labels, onPick, onClose }
     combo = input;
     const search = fold(query.trim());
     const L = labels();
-    const people = (directory() || []).filter((u) => fold(u.name + " " + (u.upn || "")).includes(search));
-    choices = [...("skip" in input.dataset ? [{ skip: true, name: L.skip }] : []), ...people];
+    const hit = (u) => fold(u.name + " " + (u.upn || "")).includes(search);
+    const first = (prefer?.(input) || []).filter(hit);
+    const top = new Set(first.map((u) => String(u.upn).toLowerCase()));
+    const people = (directory() || []).filter((u) => hit(u) && !top.has(String(u.upn).toLowerCase()));
+    choices = [...first.map((u) => ({ ...u, match: true })), ...("skip" in input.dataset ? [{ skip: true, name: L.skip }] : []), ...people];
     const list = input.nextElementSibling;
     list.innerHTML = choices.slice(0, 80).map((u, i) => '<div role="option" id="' + list.id + "-" + i + '" data-option="' + i
-      + '" aria-selected="false"><span>' + esc(u.name || u.upn) + "</span>" + (u.upn ? "<small>" + esc(u.upn) + "</small>" : "") + "</div>").join("")
-      + (search && !people.length ? '<p class="muted">' + esc(L.noResults) + "</p>" : "");
+      + '" aria-selected="false"' + (u.match ? ' class="match"' : "") + "><span>" + esc(u.name || u.upn)
+      + (u.match ? ' <em class="chip amber">' + esc(L.match) + "</em>" : "") + "</span>" + (u.upn ? "<small>" + esc(u.upn) + "</small>" : "") + "</div>").join("")
+      + (search && !first.length && !people.length ? '<p class="muted">' + esc(L.noResults) + "</p>" : "");
     list.hidden = false;
     place(input);
     input.setAttribute("aria-expanded", "true");

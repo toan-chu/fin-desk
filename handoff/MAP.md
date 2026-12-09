@@ -8,13 +8,15 @@ Kiến trúc hiện tại. Cập nhật trước khi đổi kiến trúc trong c
 fin-desk/
 ├─ AGENTS.md · README.md · LICENSE · .gitignore
 ├─ web/                     trang tĩnh chạy trên GitHub Pages (đăng nhập Microsoft, đọc/ghi SharePoint qua Graph)
-│  ├─ index.html            khung Fin Desk, đăng nhập và các tab: Chạy tuần, Tổng quan, Lý do Sales, Phân quyền
+│  ├─ index.html            khung Fin Desk, đăng nhập, tab lớn Công nợ / Incentive / PnL; tab con của Công nợ: Chạy tuần,
+│  │                        Credit Dashboard (Sales: Tổng quan), Lý do Sales, Phân quyền
 │  ├─ config.js             client ID, tenant ID, site SharePoint, đường dẫn và tên các thư mục
 │  ├─ app/                  mã của trang: giao diện vi/en (main.js), đăng nhập MSAL (auth.js), gọi Graph (graph.js),
 │  │                        điều phối một lần chạy (debtor.js), Python chạy trong Web Worker (worker.js),
 │  │                        giao diện Control Tower (desk.css, reasons-view.js, release-view.js),
 │  │                        dashboard (credit-model.js tính số, credit-labels.js chữ vi/en, charts.js vẽ, overview-view.js, sales-overview-view.js),
-│  │                        phân quyền (people.js, people-view.js, account-picker.js), thư Outlook (mail.js)
+│  │                        phân quyền (people.js, people-view.js, account-picker.js), thư Outlook (mail.js),
+│  │                        tab lớn theo quyền thư mục (modules.js; FD-09)
 │  ├─ tests/                phép thử Node và trang thử hai vai với SharePoint giả
 │  ├─ debtor/               dashboard cũ (thay bằng tab Tổng quan từ FD-06), chia sẻ fonts.css và các tệp font với Fin Desk
 │  └─ incentive/            giao diện incentive cũ để dùng lại sau (tạm hoãn)
@@ -30,7 +32,7 @@ fin-desk/
 │  └─ incentive/            từ repo incal (commit 9024aa5), tạm hoãn
 ├─ tools/
 │  ├─ build-site.mjs        dựng thư mục _site/ = web/ + mã Python cần cho trình duyệt (GitHub Pages và chạy thử trên máy)
-│  └─ pyodide-check/        chạy bộ phép thử debtor bên trong Pyodide
+│  └─ pyodide-check/        chạy bộ phép thử debtor bên trong Pyodide (kết quả đo: docs/NOTE-thu-pyodide.md)
 ├─ .github/workflows/       tests.yml: phép thử mỗi lần đẩy code; pages.yml: dựng _site/ rồi đưa lên GitHub Pages
 └─ handoff/                 phòng bàn giao theo handoff-standard v2.0
 ```
@@ -55,7 +57,8 @@ Finance/ManagementAccounting/
 │        └─ _tool/                         so-ghi.json (sổ ghi), reports.json (ID báo cáo từng tuần), salesmen.json (tên Sales ↔ tài khoản),
 │                                          team.json (Head FIN, quản lý của từng Sales, người nhận thư tổng hợp; FD-05),
 │                                          runs/ (một bản ghi mỗi lần chạy), luu-tru/ (bản sao trước khi tool sửa file)
-└─ IncentiveCalculation/                   incentive (tạm hoãn)
+├─ IncentiveCalculation/                   incentive (chưa có nội dung); ai mở được thư mục này thì thấy tab Incentive (FD-09)
+└─ PnL/                                    P&L (chưa có nội dung); ai mở được thì thấy tab PnL. User tạo hai thư mục và cấp quyền
 ```
 
 ## Luồng chạy công nợ tuần
@@ -90,7 +93,7 @@ Chạy lại tuần ─► pipeline.py chép sheet Reason History từ báo cáo
 
 Mã web của phần này: `web/app/receivables.js` (đọc sheet Receivables, lọc theo Sales, soạn tin; không gọi mạng),
 `web/app/workbook.js` (Graph Excel API), `web/app/sales.js` (phát hành, quyền, Teams, thư Outlook, lưu lý do),
-`web/app/people.js` (gợi ý nối tên, ai nhận và ai được CC); phép thử Node ở `web/tests/`, phép thử trình duyệt `web/tests/desk_browser.py`.
+`web/app/people.js` (gợi ý nối tên, người trùng tên gọi đứng đầu ô chọn, ai nhận và ai được CC); phép thử Node ở `web/tests/`, phép thử trình duyệt `web/tests/desk_browser.py`.
 
 ## Tổng quan (dashboard, FD-06 và FD-07; đặc tả: `docs/SPEC-dashboard-va-thong-bao.md`)
 
@@ -99,7 +102,20 @@ Người thấy hết ─► chọn tuần (reports.json) ─► đọc 9 sheet 
 Sales          ─► tuần đang mở (current.json) ─► cùng cách đọc, chỉ khách có tên mình
    ▼ credit-model.js: đọc Summary, Receivables, AR Risk, Đánh giá, Tham số, Contracts, Invoices, Payable, Cash Flow;
    │                  tính lại nhóm rủi ro N0–N4 và mức màu theo lý do mới nhất (cùng luật dashboard cũ)
-   ▼ overview-view.js (5 mục cho người thấy hết) · sales-overview-view.js (ô số, nợ lâu nhất, sắp đến hạn cho Sales)
+   ▼ overview-view.js: Credit Dashboard cho người thấy hết (FD-08): 6 mục Tổng quan, Khách hàng, Sales, Rủi ro, Phải trả,
+   │                   Dòng tiền; bộ lọc chung (Sales, nhóm, tuổi nợ, tìm) áp cho mọi biểu đồ và bảng, ô số đầu trang là số cả công ty;
+   │                   trang riêng từng Sales; đổi kiểu xem từng thẻ; In / Lưu PDF dựng đủ 6 mục rồi gọi lệnh in của trình duyệt
+   ▼ sales-overview-view.js (ô số, nợ lâu nhất, sắp đến hạn cho Sales)
+```
+
+## Tab lớn và quyền thư mục (FD-09)
+
+```
+Đăng nhập ─► SalesDesk.open(): vai Toàn bộ hay Sales (đọc được master/_tool/so-ghi.json hay không)
+          └► modules.js: thử mở thư mục của từng tab lớn trong config.js (incentive, pnl) bằng quyền người đăng nhập, song song, chỉ đọc
+                ├─ mở được ─────────────► hiện tab lớn đó
+                └─ 403 / 404 / lỗi mạng ─► ẩn (thà ẩn nhầm còn hơn hiện nhầm)
+Công nợ luôn có; hàng tab lớn chỉ hiện khi có từ hai tab trở lên. Quyền thật là quyền thư mục trên SharePoint, không phải việc ẩn tab.
 ```
 
 ## Danh tính và quyền

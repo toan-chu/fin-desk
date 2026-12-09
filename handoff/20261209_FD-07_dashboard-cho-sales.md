@@ -75,7 +75,10 @@ Vì sao chọn: tuần trước đã khoá và thu quyền; tránh Sales nhìn s
 Sai thì làm lại: thêm ô chọn tuần như `overview-view.js`, kèm kiểm quyền đọc file tuần cũ.
 -- claude - 2026-12-09 20:35 UTC+7
 Soát:
-Kết quả:
+User miễn codex soát ("Ko cần codex, đã commit push", 09/12 tối). Claude soát thay: chạy lại kịch bản trên SharePoint giả (kết quả ở trên) và xem trang Pages thật bản commit 8c956c1 bằng Chrome của user, chỉ đọc, không bấm nút nào ghi. GitHub Actions 8c956c1: `tests` success, `pages` success.
+Trên trang thật claude chỉ đăng nhập được bằng tài khoản user (vai Toàn bộ), không vào được vai Sales. Cách đọc báo cáo của tab Tổng quan Sales dùng chung đường đọc đã chạy đúng trên W49 thật ở FD-06 (67/67 khách, số khớp); lọc theo tên dùng chung luật của tab Lý do (FD-03).
+Kết quả: KHÔNG ĐO ĐƯỢC trên trang thật: cần một Sales đăng nhập thật (cùng lần thử W49 của FD-03 sau khi Mở cho Sales). Trên SharePoint giả: đạt.
+-- claude - 2026-12-09 21:29 UTC+7
 
 ## HISTORY
 ### 2026-12-09

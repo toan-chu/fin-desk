@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   parseCreditReport, applyRisk, customersFor, totals, dueSoon, longestOverdue, salesStats, needsReason, promiseDate, toDate,
+  filterCustomers, isFiltering, salesDetail, handlers, vendorShare,
 } from "../app/credit-model.js";
 
 const fixture = JSON.parse(readFileSync(new URL("./credit-report.json", import.meta.url), "utf8"));
@@ -167,3 +168,67 @@ test("khách không phản hồi mà đang quá hạn: ít nhất mức Cam; ph�
   assert.equal(c("Không").level, 2);
   assert.equal(c("Có").level, 1);
 });
+
+// ---------- FD-08: Credit Dashboard đầy đủ ----------
+test("bộ lọc chung: Sales, nhóm, tuổi nợ, tìm bỏ dấu; '-' là khách chưa có Sales; không lọc thì đủ khách", () => {
+  const m = parseCreditReport(sheets());
+  const all = m.customers;
+  assert.equal(filterCustomers(all, {}).length, all.length);
+  assert.equal(isFiltering({}), false);
+  assert.equal(isFiltering({ bucket: "0" }), true);
+  const someone = all.find((c) => c.salesmen.length).salesmen[0];
+  const mine = filterCustomers(all, { sales: someone });
+  assert.ok(mine.length > 0 && mine.every((c) => c.salesmen.includes(someone)));
+  assert.ok(filterCustomers(all, { sales: "-" }).every((c) => !c.salesmen.length));
+  for (const tier of ["N4", "N3", "N0"]) assert.ok(filterCustomers(all, { tier }).every((c) => c.tier === tier));
+  const old = filterCustomers(all, { bucket: "5" });
+  assert.ok(old.every((c) => c.b[5] > 0.5));
+  assert.equal(old.length, all.filter((c) => c.b[5] > 0.5).length);
+  const c = all[0];
+  assert.ok(filterCustomers(all, { q: c.code.toLowerCase() }).includes(c));
+  // gộp nhiều điều kiện = giao của từng điều kiện
+  const both = filterCustomers(all, { sales: someone, bucket: "1" });
+  assert.deepEqual(both, mine.filter((x) => x.b[1] > 0.5));
+});
+
+test("trang riêng Sales: cộng đúng phần job của Sales, khớp bảng Sales và khớp tổng phải thu", () => {
+  const m = parseCreditReport(sheets());
+  const stats = salesStats(m.customers);
+  let amount = 0;
+  for (const o of stats) {
+    const d = salesDetail(m.customers, o.salesman);
+    assert.equal(Math.round(d.amount), Math.round(o.amount), o.salesman + " phụ trách");
+    assert.deepEqual(d.b.map(Math.round), o.b.map(Math.round), o.salesman + " tuổi nợ");
+    assert.equal(Math.round(d.overdue), Math.round(o.overdue), o.salesman + " quá hạn");
+    assert.equal(Math.round(d.bad), Math.round(o.bad), o.salesman + " nợ xấu");
+    assert.equal(d.customers.length, o.customers.length, o.salesman + " số khách");
+    assert.equal(d.jobCount, o.jobs, o.salesman + " số job");
+    assert.ok(d.badCustomers.every((c) => c.tier === "N3" || c.tier === "N4"));
+    amount += d.amount;
+  }
+  assert.equal(Math.round(amount), Math.round(totals(m.customers).total));
+});
+
+test("ai phụ trách một khách: cộng các job bằng tổng job; khách chưa có job tính hết cho Sales đầu tiên", () => {
+  const m = parseCreditReport(sheets());
+  for (const c of m.customers) {
+    const h = handlers(c);
+    const want = c.jobs.length ? c.jobs.reduce((s, k) => s + k.amount, 0) : c.total;
+    assert.equal(Math.round(h.reduce((s, x) => s + x.amount, 0)), Math.round(want), c.code);
+    assert.deepEqual(h.map((x) => x.amount), [...h.map((x) => x.amount)].sort((a, b) => b - a));
+  }
+});
+
+test("nợ vendor tập trung: n lớn nhất + phần còn lại = tổng; bỏ vendor số dư 0", () => {
+  const V = [{ name: "A", balance: 50 }, { name: "B", balance: 0 }, { name: "C", balance: 300 }, { name: "D", balance: 20 }, { name: "E", balance: 100 }];
+  const s = vendorShare(V, 2);
+  assert.deepEqual(s.top.map((v) => v.name), ["C", "E"]);
+  assert.equal(s.rest, 70);
+  assert.equal(s.restCount, 2);
+  assert.equal(s.count, 4);
+  assert.equal(s.total, 470);
+  const m = parseCreditReport(sheets());
+  const r = vendorShare(m.vendors);
+  assert.equal(Math.round(r.top.reduce((a, v) => a + v.balance, 0) + r.rest), Math.round(r.total));
+});
+

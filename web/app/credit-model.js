@@ -3,6 +3,7 @@
 // Vào: mỗi sheet là mảng giá trị căn từ ô A1 (như Graph Excel API trả về, ngày là số seri Excel). Không gọi mạng,
 // không chứa chữ giao diện: trả về khoá (N0–N4, X, S1–S7, trend…) để giao diện tự dịch.
 import { normName, splitSalesmen } from "./receivables.js";
+import { fold } from "./view-controls.js";
 
 export const BUCKETS = ["Current", "1 - 30", "31 - 60", "61 - 90", "91 - 120", "120+"];
 /** Sheet đọc cho người thấy hết, và cho Sales (chỉ phần khách). */
@@ -402,3 +403,56 @@ export function salesStats(list) {
   for (const o of m.values()) o.overdue = sum(o.b.slice(1), (v) => v);
   return [...m.values()].sort((a, b) => b.amount - a.amount);
 }
+
+// ---------- Credit Dashboard đầy đủ (FD-08) ----------
+
+/** Bộ lọc chung của Credit Dashboard: q (tìm tên, mã, job), sales ("-" là khách chưa có Sales), tier, bucket (chỉ số tuổi nợ, "" là mọi tuổi). */
+export function filterCustomers(list, f = {}) {
+  const q = fold(String(f.q || "").trim());
+  return list.filter((c) => (!f.sales || (f.sales === "-" ? !c.salesmen.length : c.salesmen.includes(f.sales)))
+    && (!f.tier || c.tier === f.tier) && (f.bucket === undefined || f.bucket === "" || c.b[+f.bucket] > 0.5)
+    && (!q || fold([c.name, c.code, c.job, ...c.jobs.map((j) => j.job)].join(" ")).includes(q)));
+}
+
+export const isFiltering = (f = {}) => !!(f.q || f.sales || f.tier || (f.bucket !== undefined && f.bucket !== ""));
+
+/**
+ * Trang riêng một Sales: chỉ phần job của Sales đó (cùng cách tính bảng Sales).
+ * Trả về số phụ trách, quá hạn, nợ xấu (phần quá hạn ở khách N3/N4), tuổi nợ, từng khách (phần của Sales), job, khách nợ xấu.
+ */
+export function salesDetail(list, salesman) {
+  const customers = [];
+  for (const c of list) {
+    const p = portion(c, salesman);
+    if (p) customers.push({ customer: c, amount: p.amount, b: p.b, overdue: sum(p.b.slice(1), (v) => v), jobs: p.jobs });
+  }
+  customers.sort((a, b) => b.amount - a.amount);
+  const b = BUCKETS.map((_, i) => sum(customers, (x) => x.b[i]));
+  const bad = customers.filter((x) => x.customer.tier === "N3" || x.customer.tier === "N4");
+  const jobs = customers.flatMap((x) => x.jobs.filter((k) => k.job || k.label).map((job) => ({ customer: x.customer, job })))
+    .sort((a, b) => b.job.amount - a.job.amount);
+  return {
+    salesman, customers, b, jobs, amount: sum(customers, (x) => x.amount), overdue: sum(b.slice(1), (v) => v),
+    bad: sum(bad, (x) => x.overdue), badCustomers: bad.map((x) => x.customer).sort((a, b) => b.overdue - a.overdue),
+    jobCount: customers.reduce((s, x) => s + x.jobs.filter((k) => k.job).length, 0),
+  };
+}
+
+/** Ai đang phụ trách một khách: số tiền theo Sales của từng job; khách chưa có job tính hết cho Sales đầu tiên. */
+export function handlers(c) {
+  if (!c.jobs.length) return [{ salesman: c.owner, amount: c.total }];
+  const m = new Map();
+  for (const k of c.jobs) {
+    const s = k.salesman ? splitSalesmen(k.salesman)[0] : c.owner;
+    m.set(s, (m.get(s) || 0) + k.amount);
+  }
+  return [...m].map(([salesman, amount]) => ({ salesman, amount })).sort((a, b) => b.amount - a.amount);
+}
+
+/** Nợ vendor tập trung ở đâu: n vendor lớn nhất và phần còn lại (số vendor, số tiền). */
+export function vendorShare(vendors, n = 7) {
+  const V = vendors.filter((v) => v.balance > 0.5).sort((a, b) => b.balance - a.balance);
+  const rest = V.slice(n);
+  return { total: sum(V, (v) => v.balance), count: V.length, top: V.slice(0, n), rest: sum(rest, (v) => v.balance), restCount: rest.length };
+}
+

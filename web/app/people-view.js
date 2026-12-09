@@ -1,7 +1,7 @@
 // Tab Phân quyền (FD-05): nối tên Sales trên báo cáo với tài khoản (có gợi ý theo danh bạ), quản lý của từng Sales,
 // Head FIN và người nhận thư tổng hợp. Lưu một lần vào salesmen.json và team.json, tuần sau dùng lại.
 import { attachAccountPicker } from "./account-picker.js";
-import { suggestLinks, normTeam, person } from "./people.js";
+import { suggestLinks, givenNameMatches, normTeam, person } from "./people.js";
 import { escapeHtml as esc, format, loader } from "./view-controls.js";
 
 const T = {
@@ -10,7 +10,7 @@ const T = {
     save: "Lưu phân quyền", saving: "Đang lưu…", saved: "Đã lưu phân quyền.", loading: "Đang đọc báo cáo mới nhất và danh bạ…",
     names: "Nối tên Sales", namesSub: "Tên trên báo cáo {week} → tài khoản nhận quyền sửa file, tin Teams và thư",
     noReport: "Chưa có báo cáo tuần nên chưa có tên Sales để nối.", colName: "Tên trên báo cáo", colAccount: "Tài khoản", colManager: "Quản lý (CC thư)",
-    customers: "{n} khách", pick: "Chọn tài khoản", skip: "Bỏ qua (không phải Sales)", noResults: "Không có tài khoản khớp.",
+    customers: "{n} khách", pick: "Chọn tài khoản", skip: "Bỏ qua (không phải Sales)", noResults: "Không có tài khoản khớp.", match: "Trùng tên gọi",
     suggested: "Gợi ý", suggestedNote: "Đã gợi ý {n} tên theo danh bạ. Kiểm lại rồi bấm Lưu phân quyền.", need: "Còn {n} tên chưa nối.",
     managerFor: "Quản lý của {name}", accountFor: "Tài khoản cho {name}", noManager: "Chọn quản lý", clear: "Bỏ {name}",
     headFin: "Head FIN", headFinSub: "CC trong mọi thư gửi Sales và thư tổng hợp", leaders: "Nhận thư tổng hợp", leadersSub: "CEO và lãnh đạo: thư số chính kèm link dashboard, CC Head FIN",
@@ -23,7 +23,7 @@ const T = {
     save: "Save access", saving: "Saving…", saved: "Access saved.", loading: "Reading the latest report and the directory…",
     names: "Link Sales names", namesSub: "Names in report {week} → the account that gets file access, Teams messages and email",
     noReport: "No weekly report yet, so there are no Sales names to link.", colName: "Name in report", colAccount: "Account", colManager: "Manager (email CC)",
-    customers: "{n} customer(s)", pick: "Pick account", skip: "Skip (not Sales)", noResults: "No matching account.",
+    customers: "{n} customer(s)", pick: "Pick account", skip: "Skip (not Sales)", noResults: "No matching account.", match: "Same given name",
     suggested: "Suggested", suggestedNote: "Suggested {n} name(s) from the directory. Check them, then press Save access.", need: "{n} name(s) still unlinked.",
     managerFor: "Manager of {name}", accountFor: "Account for {name}", noManager: "Pick manager", clear: "Remove {name}",
     headFin: "Head FIN", headFinSub: "CC on every email to Sales and on the summary email", leaders: "Summary email", leadersSub: "CEO and leaders: key figures with a dashboard link, CC Head FIN",
@@ -45,7 +45,9 @@ export function createPeopleView(root, sales, { getLang, onSaved }) {
   const body = $(".people-body");
   const picker = attachAccountPicker(root, {
     directory: () => directory,
-    labels: () => ({ skip: t("skip"), noResults: t("noResults") }),
+    labels: () => ({ skip: t("skip"), noResults: t("noResults"), match: t("match") }),
+    // ô tài khoản của một tên trên báo cáo: người có tên gọi trùng đứng đầu (không tự chọn)
+    prefer: (input) => (input.dataset.kind === "sales" && input.dataset.name ? givenNameMatches(input.dataset.name, directory) : []),
     onPick,
     onClose: (input) => { input.value = input.dataset.value || ""; },
   });

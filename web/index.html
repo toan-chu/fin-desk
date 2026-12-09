@@ -13,6 +13,12 @@
 <body>
   <header class="desk-header">
     <div class="identity"><span class="wordmark">TRUST<span>ANA</span></span><span class="desk-name">Fin Desk</span></div>
+    <nav id="modules" class="seg modules" hidden>
+      <span class="glider" aria-hidden="true"></span>
+      <button type="button" data-module="debtor"></button>
+      <button type="button" data-module="incentive" hidden></button>
+      <button type="button" data-module="pnl" hidden></button>
+    </nav>
     <div id="account" class="account" hidden><span id="who"></span><span id="role" class="chip"></span></div>
     <div id="lang" class="seg lang" role="group">
       <span class="glider" aria-hidden="true"></span>
@@ -64,6 +70,8 @@
       <section id="pane-overview" hidden></section>
       <section id="pane-reasons" hidden></section>
       <section id="pane-people" hidden></section>
+      <section id="pane-incentive" class="module-pane" hidden><div class="card module-empty"><h2></h2><p class="muted"></p></div></section>
+      <section id="pane-pnl" class="module-pane" hidden><div class="card module-empty"><h2></h2><p class="muted"></p></div></section>
     </div>
   </main>
   <script type="module" src="app/main.js" data-desk-entry></script>

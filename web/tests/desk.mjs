@@ -1,6 +1,7 @@
 // Trang thử FD-04 → FD-07, không tải MSAL và không gọi SharePoint thật. Mọi tên, số là bịa.
 // ?role=fin|sales · ?tab=run|overview|reasons|people · ?prepared (đủ tên đã nối) · ?published (đã mở cho Sales) · ?noteam (chưa có team.json)
 // ?unpublished (vai Sales khi chưa có tuần nào mở)
+// ?modules=incentive,pnl|none (FIN mở được thư mục tab lớn nào; mặc định cả hai) · ?modulesFail (kiểm quyền PnL lỗi mạng)
 import { start } from "../app/main.js";
 import { SalesDesk } from "../app/sales.js";
 import { CFG, HEADER, TOOL, fakeSharePoint, sample } from "./fixtures.mjs";
@@ -9,21 +10,33 @@ import { demoSheets } from "./demo-credit.mjs";
 const args = new URLSearchParams(location.search);
 const all = args.get("role") !== "sales";
 const demo = fakeSharePoint({ canReadMaster: all });
+const SITE = { ...CFG, sharepoint: { ...CFG.sharepoint, incentive: { workspace: "Fin/IncentiveCalculation" }, pnl: { workspace: "Fin/PnL" } } };
+// quyền thư mục tab lớn: thư mục chỉ "thấy được" với FIN được cấp; Sales mở ra 404 như SharePoint thật
+const moduleArg = args.get("modules") ?? "incentive,pnl";
+if (all) for (const k of moduleArg.split(",")) if (SITE.sharepoint[k]) demo.addFolder(SITE.sharepoint[k].workspace);
+const itemByPath = demo.g.itemByPath;
+demo.g.itemByPath = async (d, p) => {
+  if (args.has("modulesFail") && p === SITE.sharepoint.pnl.workspace) throw Object.assign(new Error("Demo 503"), { status: 503 });
+  return itemByPath(d, p);
+};
 const { workspace } = CFG.sharepoint.debtor;
 const currentPath = workspace + "/current.json";
 const week = "2026-W49";
 const reportId = "report-demo";
 const reportName = "2026_W49_Credit_Report_Demo.xlsx";
 const now = () => new Date(2026, 11, 9, 14, 5);
-const names = ["An Nguyen", "Binh Tran", "Chi Le", "Dung Ho", "Em Phan", "Giang Lu", "Hien Ly", "Khanh Vu", "Linh Do", "Minh Cao"];
+const names = ["An Nguyen", "Binh Tran", "Chi Le", "Dung Ho", "Em Phan", "Giang Lu", "Hien Ly", "Khanh Vu", "Linh Do", "Cao Văn Minh"];
+// Tên cuối mô phỏng danh bạ thật: báo cáo ghi họ tên tiếng Việt, danh bạ ghi tên tiếng Anh, email "<tênanh>.<têngọi>@".
+const nick = { 9: { displayName: "Max | Demo", userPrincipalName: "max.minh@example.test" } };
 const users = names.map((name, i) => ({
-  id: "sales-" + (i + 1), displayName: name, userPrincipalName: "demo" + (i + 1) + "@example.test",
+  id: "sales-" + (i + 1), displayName: name, userPrincipalName: "demo" + (i + 1) + "@example.test", report: name, ...nick[i],
 }));
 const finance = { id: "fin-demo", displayName: "Tài khoản FIN mẫu", userPrincipalName: "finance@example.test" };
 const staff = [
   { id: "head-demo", displayName: "Trưởng FIN mẫu", userPrincipalName: "headfin@example.test" },
   { id: "ceo-demo", displayName: "Giám đốc mẫu", userPrincipalName: "ceo@example.test" },
   { id: "lead-demo", displayName: "Trưởng nhóm Sales mẫu", userPrincipalName: "salesleader@example.test" },
+  { id: "mia-demo", displayName: "Mia | Demo", userPrincipalName: "mia.minh@example.test" },   // cùng tên gọi "minh", không phải Sales
 ];
 const user = all ? finance : users[0];
 const idx = (key) => HEADER.indexOf(key);
@@ -61,7 +74,7 @@ const rowsW48 = structuredClone(rows).slice(0, rows.length > 11 ? -6 : rows.leng
 demo.addReport("report-w48", "2026_W48_Credit_Report_Demo.xlsx", rowsW48, demoSheets(rowsW48, "At 29 Nov 2026 · Period 23/11/2026 - 29/11/2026"));
 demo.putJson(TOOL + "/reports.json", { weeks: { [week]: { id: reportId, name: reportName },
   "2026-W48": { id: "report-w48", name: "2026_W48_Credit_Report_Demo.xlsx" } } });
-const completeMap = Object.fromEntries(users.map((u) => [u.displayName, { id: u.id, upn: u.userPrincipalName, name: u.displayName }]));
+const completeMap = Object.fromEntries(users.map((u) => [u.report, { id: u.id, upn: u.userPrincipalName, name: u.displayName }]));
 if (rows.length > 5) completeMap.Admin = { skip: true };
 const savedMap = { ...completeMap };
 if (all && !args.has("prepared")) {
@@ -70,7 +83,7 @@ if (all && !args.has("prepared")) {
 }
 demo.putJson(TOOL + "/salesmen.json", { names: savedMap });
 const seededSales = Object.fromEntries(users.map((u) => [u.userPrincipalName, {
-  id: u.id, name: u.displayName, salesmen: [u.displayName],
+  id: u.id, name: u.displayName, salesmen: [u.report],
 }]));
 if ((!all && !args.has("unpublished")) || args.has("published")) {
   demo.putJson(currentPath, {
@@ -176,7 +189,7 @@ window.demo = {
 await start({
   initialTab: args.get("tab") || undefined,
   getAccount: async () => { await pause(250); return { name: user.displayName, username: user.userPrincipalName }; },
-  getSales: async () => new SalesDesk(CFG, demo.g, user, { workbook, now }),
+  getSales: async () => new SalesDesk(SITE, demo.g, user, { workbook, now }),
   getDesk: () => desk,
   pageUrl: new URL("tests/desk.html?role=sales", document.baseURI).href,
   signOut: () => location.assign("tests/desk.html"),

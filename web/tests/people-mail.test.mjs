@@ -1,7 +1,7 @@
 // Phép thử phân quyền (gợi ý nối tên, người nhận thư), soạn thư Outlook và căn vùng Excel về ô A1. Dữ liệu tự bịa.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggestLinks, normTeam, mailPlan, address } from "../app/people.js";
+import { suggestLinks, givenNameMatches, normTeam, mailPlan, address } from "../app/people.js";
 import { salesMail, leadersMail } from "../app/mail.js";
 import { alignA1 } from "../app/workbook.js";
 
@@ -29,6 +29,26 @@ test("gợi ý nối tên: bỏ qua tên đã nối, và người đã được 
 
 test("gợi ý nối tên: một người khớp hai tên khác nhau thì không gợi ý tên nào", () => {
   assert.deepEqual(suggestLinks(["An Nguyen Van", "Nguyen Van An"], DIR), {});
+});
+
+// Danh bạ kiểu thật: tên tiếng Anh, email "<tênanh>.<têngọi>@", báo cáo ghi họ tên tiếng Việt (tên bịa).
+const NICK = [
+  { id: "n1", name: "Max | Demo", upn: "max.bao@x.test" },
+  { id: "n2", name: "Rose | Demo", upn: "rose.hong@x.test" },
+  { id: "n3", name: "Duke | Demo", upn: "duke.duc@x.test" },
+  { id: "n4", name: "Amy | Demo", upn: "amy.linh@x.test" },
+  { id: "n5", name: "Lily | Demo", upn: "lily.linh@x.test" },
+  { id: "n6", name: "Linh Admin", upn: "it@x.test" },
+];
+
+test("trùng tên gọi: chữ cuối của họ tên khớp phần sau dấu chấm của email, bỏ dấu; không tự chọn", () => {
+  const upns = (name) => givenNameMatches(name, NICK).map((u) => u.upn);
+  assert.deepEqual(upns("Nguyễn Văn Bảo"), ["max.bao@x.test"]);
+  assert.deepEqual(upns("TRẦN MINH ĐỨC"), ["duke.duc@x.test"]);              // Đ → d, chữ hoa
+  assert.deepEqual(upns("Vũ Thùy Linh"), ["amy.linh@x.test", "lily.linh@x.test"]);   // hai người: cả hai lên đầu, người dùng chọn
+  assert.deepEqual(upns("Admin"), []);                                          // tên một chữ không đoán
+  assert.deepEqual(upns("Phan Thị Hồng Nhung"), []);                            // "hong" là chữ đệm, không phải tên gọi
+  assert.deepEqual(suggestLinks(["Nguyễn Văn Bảo", "Vũ Thùy Linh"], NICK), {}); // trùng tên gọi không đủ để tự điền
 });
 
 test("team.json chuẩn hoá: thiếu phần nào thì rỗng, UPN chữ thường, bỏ người không có UPN", () => {

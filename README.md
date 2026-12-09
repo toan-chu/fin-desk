@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python%203.12-Pyodide-4d148c?style=for-the-badge&logo=python&logoColor=white)](#)
 [![Hạ tầng](https://img.shields.io/badge/SharePoint%20%2B%20GitHub%20Pages-0078D4?style=for-the-badge)](#)
 [![Nền tảng](https://img.shields.io/badge/trình%20duyệt-web-ff6200?style=for-the-badge)](#)
-[![Phép thử](https://img.shields.io/badge/phép%20thử-169%20đạt-2ea043?style=for-the-badge)](#-hỏng-thì-làm-gì)
+[![Phép thử](https://img.shields.io/badge/phép%20thử-170%20đạt-2ea043?style=for-the-badge)](#-hỏng-thì-làm-gì)
 
 > **Bàn làm việc trên web của phòng Tài chính Trustana Việt Nam: chạy báo cáo công nợ tuần mà không phụ thuộc máy tính của ai.**
 > FIN thả 6 file MISA/SMS vào thư mục `debtor/` trên SharePoint -> bấm Chạy trên web, tính ngay trong trình duyệt -> báo cáo Excel nằm ở `debtor/`, file gốc tự cất vào `raw/<tuần>/`.
@@ -65,7 +65,7 @@ rồi mở `http://localhost:5500/`. `_site/` là bản dựng, không đưa lê
 4. Thiếu file thì web báo thiếu file nào và không dời gì; thả nốt file rồi bấm lại.
 5. Muốn chạy lại một tuần (ví dụ vừa sửa credit term): chọn tuần trong ô bên dưới rồi bấm **Chạy lại tuần**. Báo cáo của tuần đó được ghi đè, lý do đã ghi được giữ.
 6. Xong việc, Di chuyển (Move, không Copy) báo cáo ra `WeeklyDebtReport/` như các năm trước.
-7. Lần đầu (và khi có Sales mới): tab **Phân quyền**, kiểm tên được gợi ý, chọn tài khoản cho tên còn trống (tên không phải Sales thì chọn Bỏ qua), chọn quản lý của từng Sales, Head FIN và người nhận thư tổng hợp, bấm **Lưu phân quyền**.
+7. Lần đầu (và khi có Sales mới): tab **Phân quyền**, bấm vào ô tài khoản của từng tên còn trống: người có email trùng tên gọi đứng đầu, gắn nhãn "Trùng tên gọi", chọn đúng người (tên không phải Sales thì chọn Bỏ qua), chọn quản lý của từng Sales, Head FIN và người nhận thư tổng hợp, bấm **Lưu phân quyền**.
 8. Tab **Lý do Sales**: bấm **Mở cho Sales**, bấm **Xem trước** để xem ai nhận, ai được CC và thư mẫu, rồi bấm **Gửi**. Mỗi Sales nhận một tin Teams và một thư (CC quản lý + Head FIN); người nhận thư tổng hợp nhận một thư số chính.
 9. Tab **Tổng quan**: số chính, tuổi nợ, xu hướng, khách, Sales, rủi ro, phải trả và dòng tiền của tuần chọn trong ô tuần.
 

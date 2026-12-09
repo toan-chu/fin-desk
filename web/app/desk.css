@@ -160,11 +160,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
   border-bottom: 1px solid var(--line);
 }
 .identity, .account { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.identity { margin-right: auto; }
 .wordmark { color: var(--brand); font-size: 24px; white-space: nowrap; }
 .wordmark span { color: var(--orange); }
 .desk-name { border-left: 1px solid var(--control-line); padding-left: 10px; white-space: nowrap; font: 700 18px Quicksand, sans-serif; }
-.account { justify-content: flex-end; color: var(--muted); font-size: 12px; text-align: right; }
+.account { justify-content: flex-end; margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
+/* FD-09 · tab lớn: Công nợ / Incentive / PnL, cạnh tên trang; chỉ hiện khi có từ hai tab */
+.modules { --count: 3; align-self: center; flex-shrink: 0; }
+.modules button { min-height: 32px; padding: 4px 14px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.module-pane { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.module-empty { display: grid; flex: 1; place-content: center; justify-items: center; gap: 6px; min-height: 220px; margin-bottom: 14px; padding: 24px; text-align: center; }
+.module-empty h2 { margin: 0; }
 .account #role { flex-shrink: 0; }
 .desk-header .lang { align-self: center; flex-shrink: 0; }
 #signout { flex-shrink: 0; }
@@ -302,7 +307,7 @@ progress::-moz-progress-bar { background: var(--good); border-radius: 999px; }
 .empty-copy.good { color: var(--good); font-weight: 700; }
 
 @media screen and (min-width: 761px) {
-  body:has(#desk:not([hidden]) #pane-reasons:not([hidden])) { height: 100dvh; }
+  body:has(#desk:not([hidden]) #pane-reasons:not([hidden])), body:has(#desk:not([hidden]) .module-pane:not([hidden])) { height: 100dvh; }
 }
 @media screen and (max-width: 1099px) {
   .by-sales { display: none; }
@@ -315,7 +320,9 @@ progress::-moz-progress-bar { background: var(--good); border-radius: 999px; }
   .wordmark { font-size: 20px; }
   .desk-name { font-size: 16px; padding-left: 6px; }
   .desk-header .lang { grid-area: 1 / 2; justify-self: end; }
-  .account { grid-area: 2 / 1; justify-content: flex-start; text-align: left; }
+  .account { grid-area: 2 / 1; justify-content: flex-start; margin-left: 0; text-align: left; }
+  #modules { grid-area: 3 / 1 / 4 / 3; justify-self: start; }
+  .modules button { padding-inline: 12px; }
   #signout { grid-area: 2 / 2; justify-self: end; }
   main { padding: 10px 10px 12px; }
   #pane-reasons { gap: 9px; }
@@ -559,10 +566,11 @@ button.icon { width: 36px; min-width: 36px; padding: 0; font-size: 18px; line-he
   [data-view="cash"] .ov-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media screen and (max-width: 760px) {
-  .tabs button { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
-  .ov-tabs { display: flex; flex-wrap: wrap; gap: 2px; }
-  .ov-tabs .glider { display: none; }
-  .ov-tabs button[aria-pressed="true"] { background: var(--brand); }
+  .tabs button { padding-inline: 9px; font-size: 12px; white-space: nowrap; }
+  /* điện thoại: tab tự xuống dòng thay vì ép chữ đè nhau; nút đang chọn tô nền thay cục trượt */
+  .tabs, .ov-tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+  .tabs .glider, .ov-tabs .glider { display: none; }
+  .tabs button[aria-pressed="true"], .ov-tabs button[aria-pressed="true"] { background: var(--brand); }
   .ov-bar .sp { display: none; }
   .ov-tiles, .ov-tiles.four, .ov-detail-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-grid, [data-view="risk"] .ov-grid, [data-view="cash"] .ov-grid, .so-body > .ov-grid, .ov-detail-grid, .notify-preview { grid-template-columns: minmax(0, 1fr); }
@@ -595,3 +603,4 @@ button.icon { width: 36px; min-width: 36px; padding: 0; font-size: 18px; line-he
 [data-view="risk"] .ov-table td small { font-size: 12px; color: var(--ink); }
 .bl-name small { white-space: normal; }
 .so-body .ov-table td:first-child { min-width: 150px; }
+.map-options [role="option"] em.chip { margin-left: 6px; padding: 1px 7px; font-size: 11px; font-style: normal; vertical-align: 1px; }

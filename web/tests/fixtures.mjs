@@ -100,6 +100,7 @@ export function fakeSharePoint({ canReadMaster = true } = {}) {
     g, log, workbook, books, perms, opt,
     putJson(path, obj) { const it = byPath.get(path) || add(path, { file: {} }); json.set(it.id, structuredClone(obj)); return it; },
     readJson: (path) => structuredClone(json.get(byPath.get(path)?.id)),
+    addFolder: (path) => add(path, { folder: {} }),
     addReport(id, name, values, sheets = {}) {
       add(`${WS}/${name}`, { id, file: {} });
       books.set(id, { values, sheets, writes: [], history: [], sessions: 0 });

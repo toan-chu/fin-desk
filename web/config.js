@@ -23,7 +23,9 @@ window.FIN_DESK_CONFIG = {
       },
       recentReports: 4,               // số tuần báo cáo gần nhất tải về để đọc lý do và phần FIN sửa
     },
-    incentive: { workspace: "Finance/ManagementAccounting/IncentiveCalculation" },  // tạm hoãn
+    // Tab lớn (FD-09): ai mở được thư mục thì thấy tab. User tạo thư mục và chỉ cấp quyền cho FIN.
+    incentive: { workspace: "Finance/ManagementAccounting/IncentiveCalculation" },
+    pnl: { workspace: "Finance/ManagementAccounting/PnL" },
   },
   pyodide: { indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/" },
 };
