@@ -1,362 +1,378 @@
-// Giao diện tab "Lý do Sales" (FD-03): bảng lý do trễ hạn của tuần đang mở, và khung mở tuần cho Sales
-// (nối tên Salesman với tài khoản, cấp quyền, gửi tin Teams) chỉ hiện cho người thấy hết.
-// Chữ của nền tảng có hai bản vi/en; tên khách, lý do do người dùng gõ là nội dung, giữ nguyên.
+// Tab Lý do Sales. Bộ lọc giữ lại các phần tử dòng để không mất bản nháp hoặc vị trí khi lưu.
+import { createReleaseView } from "./release-view.js";
+import { format, escapeHtml, fold, loader, setSegment } from "./view-controls.js";
 
-const T = {
+const labels = {
   vi: {
-    title: "Lý do trễ hạn — tuần {week}", titleNone: "Lý do trễ hạn",
-    noWeek: "Chưa có tuần nào mở cho Sales ghi lý do.",
-    noWeekSales: "Chưa có tuần nào mở để ghi lý do. FIN sẽ báo khi có báo cáo tuần mới.",
-    noRows: "Tuần này không có khách nào ghi tên của bạn.", noMatch: "Không có khách nào khớp bộ lọc.",
-    opened: "Mở lúc {at}, bởi {by}.", loading: "Đang đọc báo cáo…", openFile: "Mở file trên SharePoint", reload: "Tải lại",
-    filterAll: "Tất cả Sales", search: "Tìm mã hoặc tên khách", count: "{n} khách",
-    hintSales: "Gõ lý do trễ hạn cho từng khách rồi bấm Lưu. Lý do ghi thẳng vào báo cáo tuần trên SharePoint.",
-    cols: { code: "Mã", customer: "Khách", salesman: "Sales", total: "Tổng nợ", overdue: "Quá hạn",
-      last: "Lý do tuần trước", reason: "Lý do trễ hạn" },
-    save: "Lưu", saving: "Đang lưu…", saved: "Đã lưu lúc {at}.", unchanged: "Không có gì thay đổi.",
-    conflict: "Người khác vừa lưu: «{reason}». Lý do bạn gõ vẫn còn trong ô; bấm Lưu lần nữa để thay bằng lý do của bạn.",
-    locked: "Tuần này vừa được khoá. Bấm Tải lại để vào tuần mới.",
-    forbidden: "Dòng này không còn ghi tên của bạn. Bấm Tải lại.",
-    missing: "Không còn thấy khách này trong báo cáo. Bấm Tải lại.",
-    denied: "Tài khoản chưa có quyền sửa file báo cáo. Nhờ FIN bấm Mở cho Sales ghi lý do.",
-    failed: "Lỗi, chưa lưu: {detail}",
-    pubTitle: "Mở cho Sales ghi lý do", pubLatest: "Tuần mới nhất đã chạy: {week}.", pubCurrent: "Tuần đang mở cho Sales: {week}.",
-    pubNone: "Chưa mở tuần nào cho Sales.", noReport: "Chưa có báo cáo tuần nào.",
-    pubHint: "Nối mỗi tên Salesman trong báo cáo với tài khoản công ty, làm một lần, web nhớ cho các tuần sau. "
-      + "Mở cho Sales: cấp quyền sửa file tuần mới cho từng Sales và thu quyền ở file tuần trước; không gửi email. "
-      + "Gửi thông báo: mỗi Sales nhận một tin Teams riêng từ tài khoản của người bấm.",
-    colName: "Tên trong báo cáo", colCount: "Số khách", colAccount: "Tài khoản",
-    pick: "— Chọn tài khoản —", skip: "Bỏ qua — FIN tự ghi",
-    saveMap: "Lưu bảng nối tên", publish: "Mở cho Sales ghi lý do", notify: "Gửi thông báo Teams", busy: "Đang làm…",
-    mapSaved: "Đã lưu bảng nối tên.",
-    unmapped: "Còn {n} tên chưa nối: {list}. Chưa cấp quyền cho ai.",
-    published: "Đã mở {week} cho {n} Sales; thu {r} quyền ở tuần trước.",
-    notifyFirst: "Bấm Mở cho Sales ghi lý do cho tuần {week} trước khi gửi thông báo.",
-    notifyAgain: "Đã gửi thông báo tuần {week} rồi. Gửi lại cho tất cả Sales?",
-    notified: "Đã gửi {n} tin Teams.", notifySelf: "Không gửi cho chính mình: {list}.", notifyFailed: "Gửi lỗi: {list}.",
-    notPublished: "Chưa mở tuần nào cho Sales, chưa gửi được.",
-    consent: "App fin-desk chưa được cấp quyền {scopes}. IT cần thêm quyền đó cho app và bấm Grant admin consent.",
-    dirFailed: "Không đọc được danh bạ công ty: {detail}", raw: "{text}",
+    title: "Lý do trễ hạn", tabHint: "Báo cáo được tạo ở tab Chạy tuần. Mở tuần tại đây để Sales ghi lý do vào báo cáo.",
+    salesHint: "Ghi lý do và bấm Lưu để cập nhật báo cáo tuần.",
+    noWeek: "Chưa có tuần nào mở cho Sales ghi lý do.", noRows: "Không có khách nào trong báo cáo dành cho bạn.",
+    loadError: "Không đọc được báo cáo tuần.", noMatch: "Không có khách nào khớp bộ lọc.",
+    loading: "Đang đọc báo cáo tuần…", openFile: "Mở báo cáo", reload: "Tải lại",
+    bySales: "Theo Sales", ratios: "Đã ghi / Quá hạn", search: "Tìm khách, mã…", filters: "Lọc theo lý do", clear: "Xoá lọc",
+    need: "Cần lý do", all: "Tất cả", done: "Đã có", counts: "{n} trên {total} khách",
+    progress: "Còn {n}/{total} khách cần lý do", complete: "✓ Đã đủ lý do", overdue: "Quá hạn", total: "Tổng nợ",
+    customer: "Khách", reason: "Lý do", reasonFor: "Lý do của {name}", last: "Tuần trước",
+    save: "Lưu", overwrite: "Lưu đè", unsaved: "Chưa lưu", saving: "Đang lưu…",
+    saved: "✓ Đã lưu {at}", unchanged: "✓ Nội dung đã khớp với báo cáo.", absent: "Chưa có lý do",
+    conflict: "Người khác vừa lưu: «{reason}». Chọn Lưu đè để thay bằng lý do bạn đang gõ.",
+    locked: "Đã khoá", lockedHint: "Tuần này vừa khoá. Tải lại để mở tuần hiện tại.",
+    forbidden: "Dòng này không còn ghi tên bạn. Hãy tải lại.",
+    missing: "Không còn khách này trong báo cáo. Hãy tải lại.",
+    denied: "Tài khoản của bạn chưa có quyền sửa báo cáo. Nhờ FIN kiểm tra bước Mở cho Sales.",
+    failed: "Không lưu được: {detail}",
   },
   en: {
-    title: "Late-payment reasons — week {week}", titleNone: "Late-payment reasons",
-    noWeek: "No week is open for Sales to enter reasons.",
-    noWeekSales: "No week is open for reasons yet. FIN will let you know when the new weekly report is ready.",
-    noRows: "No customer this week lists you as Salesman.", noMatch: "No customer matches the filter.",
-    opened: "Opened {at} by {by}.", loading: "Reading the report…", openFile: "Open file in SharePoint", reload: "Refresh",
-    filterAll: "All Sales", search: "Search code or customer", count: "{n} customers",
-    hintSales: "Type the late-payment reason for each customer and press Save. It goes straight into the weekly report on SharePoint.",
-    cols: { code: "Code", customer: "Customer", salesman: "Sales", total: "Total", overdue: "Overdue",
-      last: "Reason last week", reason: "Reason for late payment" },
-    save: "Save", saving: "Saving…", saved: "Saved at {at}.", unchanged: "Nothing changed.",
-    conflict: "Someone just saved: «{reason}». Your text is still in the box; press Save again to replace it with yours.",
-    locked: "This week has just been locked. Press Refresh to open the new week.",
-    forbidden: "This row no longer lists you. Press Refresh.",
-    missing: "This customer is no longer in the report. Press Refresh.",
-    denied: "Your account cannot edit the report file yet. Ask FIN to press Open for Sales.",
-    failed: "Error, not saved: {detail}",
-    pubTitle: "Open for Sales", pubLatest: "Latest week run: {week}.", pubCurrent: "Week open for Sales: {week}.",
-    pubNone: "No week is open for Sales yet.", noReport: "No weekly report yet.",
-    pubHint: "Link each Salesman name in the report to a company account once; the web remembers it for later weeks. "
-      + "Open for Sales: give each Salesman edit access to the new week's file and remove it from last week's file; no email is sent. "
-      + "Send notice: each Salesman gets a private Teams message from the account of whoever presses the button.",
-    colName: "Name in report", colCount: "Customers", colAccount: "Account",
-    pick: "— Pick an account —", skip: "Skip — FIN fills these in",
-    saveMap: "Save name links", publish: "Open for Sales", notify: "Send Teams notice", busy: "Working…",
-    mapSaved: "Name links saved.",
-    unmapped: "{n} name(s) not linked yet: {list}. No access was given.",
-    published: "Opened {week} for {n} Salesmen; removed {r} access entries from last week.",
-    notifyFirst: "Press Open for Sales for week {week} before sending the notice.",
-    notifyAgain: "The notice for week {week} was already sent. Send it again to every Salesman?",
-    notified: "Sent {n} Teams message(s).", notifySelf: "Not sent to yourself: {list}.", notifyFailed: "Failed: {list}.",
-    notPublished: "No week is open for Sales, nothing sent.",
-    consent: "The fin-desk app has not been granted {scopes}. IT needs to add it to the app and press Grant admin consent.",
-    dirFailed: "Could not read the company directory: {detail}", raw: "{text}",
+    title: "Overdue reasons", tabHint: "The Run week tab creates the report. Open the week here so Sales can enter reasons in the report.",
+    salesHint: "Enter a reason and press Save to update the weekly report.",
+    noWeek: "No week is open for Sales to enter reasons.", noRows: "There are no customers for you in the report.",
+    loadError: "Could not read the weekly report.", noMatch: "No customer matches the filters.",
+    loading: "Reading the weekly report…", openFile: "Open report", reload: "Refresh",
+    bySales: "By salesperson", ratios: "Entered / Overdue", search: "Name or code…", filters: "Filter by reason", clear: "Clear filters",
+    need: "Needs reason", all: "All", done: "Has reason", counts: "{n} of {total} customers",
+    progress: "{n}/{total} customers still need a reason", complete: "✓ All reasons entered", overdue: "Overdue", total: "Total due",
+    customer: "Customer", reason: "Reason", reasonFor: "Reason for {name}", last: "Last week",
+    save: "Save", overwrite: "Overwrite", unsaved: "Unsaved", saving: "Saving…",
+    saved: "✓ Saved at {at}", unchanged: "✓ The reason already matches the report.", absent: "Needs a reason",
+    conflict: "Someone just saved: «{reason}». Select Overwrite to replace it with what you typed.",
+    locked: "Locked", lockedHint: "This week has just been locked. Refresh to open the current week.",
+    forbidden: "This row no longer lists you. Refresh the page.",
+    missing: "This customer is no longer in the report. Refresh the page.",
+    denied: "Your account cannot edit the report yet. Ask Finance to check Open for Sales.",
+    failed: "Could not save: {detail}",
   },
 };
 
-const fmt = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? `{${k}}`));
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const keyOf = (r) => `${r.code}|${r.row}`;
-const fold = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+const weekNumber = (week) => week.split("-").at(-1);
+const needsReason = (row) => row.overdue > 0 && !row.reason.trim();
+const keyOf = (row) => JSON.stringify([row.code, row.row]);
 
-/**
- * root: phần tử chứa tab; sales: SalesDesk đã open(); getLang: () => "vi" | "en"; pageUrl: link gửi kèm tin Teams;
- * onError(e): báo lỗi chung của trang.
- */
-export function createReasonsView(root, sales, { getLang, pageUrl, onError }) {
-  const t = (k) => k.split(".").reduce((o, x) => o?.[x], T[getLang()]);
-  const locale = () => (getLang() === "vi" ? "vi-VN" : "en-GB");
+export function createReasonsView(root, sales, { getLang, pageUrl, onError, onReady }) {
+  const all = sales.role === "all";
+  const locale = () => getLang() === "vi" ? "vi-VN" : "en-GB";
   const money = (n) => Math.round(n).toLocaleString(locale());
-  const when = (iso) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }) : "");
-  // Câu báo giữ dạng {key, params, cls} và chỉ dịch lúc vẽ, để đổi ngôn ngữ không để sót câu của thứ tiếng kia
-  const say = (m) => fmt(t(m.key), Object.fromEntries(Object.entries(m.params || {})
-    .map(([k, v]) => [k, v instanceof Date ? v.toLocaleTimeString(locale()) : v])));
-  const msgHtml = (list) => list.map((m) => `<p class="${m.cls || ""}">${esc(say(m))}</p>`).join("");
-  const errMsg = (e) => (e.code === "consent_missing" ? { key: "consent", params: e.params, cls: "bad" }
-    : { key: "raw", params: { text: e.message || String(e) }, cls: "bad" });
-  const st = {
-    loading: false, item: null, rows: [], filter: "", search: "",
-    edits: new Map(), notes: new Map(),
-    pub: { info: null, dir: null, map: {}, dirty: false, busy: false, msg: null, dirError: null },
-  };
+  const t = (key, params) => format(labels[getLang()][key], params);
+  const rows = new Map();
+  const filters = { sales: "", reason: "need", search: "" };
+  let visible = [];
+  let week = null;
+  let item = null;
+  let locked = false;
+  let loading = true;
+  let loadFailed = false;
 
-  root.innerHTML = `<section class="card" id="rs-card"></section><section class="card" id="rs-pub" hidden></section>`;
-  const card = root.querySelector("#rs-card");
-  const pubBox = root.querySelector("#rs-pub");
+  root.classList.toggle("full-access", all);
+  root.innerHTML = [
+    '<p class="tab-hint" data-label="tabHint"></p>',
+    '<section id="rs-pub" class="card release" hidden></section>',
+    '<div class="reasons-heading"><div><h1 id="reasons-title"></h1><p data-label="salesHint"></p></div>',
+    '<div class="reason-actions"><a id="rs-file" class="button small" target="_blank" rel="noopener" data-label="openFile" hidden></a>',
+    '<button class="small" data-act="reload" data-label="reload"></button></div></div>',
+    '<div class="reason-progress" hidden><p class="progress-copy" aria-live="polite"></p><progress></progress></div>',
+    '<div class="reasons-layout"><aside class="card by-sales" hidden><h2 data-label="bySales"></h2><p data-label="ratios"></p><div class="sales-list scroll"></div></aside>',
+    '<section class="card reasons-card" aria-labelledby="reasons-title">',
+    '<div class="reason-filters" hidden><details class="sales-select select-wrap" hidden><summary></summary><div class="sales-options scroll"></div></details>',
+    '<input type="search" data-act="search">',
+    '<div class="seg reason-seg" role="group"><span class="glider" aria-hidden="true"></span>',
+    '<button data-reason="need" data-label="need"></button><button data-reason="all" data-label="all"></button>',
+    '<button data-reason="done" data-label="done"></button></div>',
+    '<span class="filter-count num" aria-live="polite"></span><button class="small clear" data-act="clear" data-label="clear"></button></div>',
+    '<div class="reasons-scroll scroll" hidden><table class="reasons"><thead><tr>',
+    '<th scope="col" data-label="customer"></th><th scope="col" class="num" data-label="overdue"></th><th scope="col" data-label="reason"></th>',
+    '</tr></thead><tbody></tbody></table></div>',
+    '<div class="reason-empty" role="status"><div class="empty-copy"></div>',
+    '<button class="small" data-act="clear" data-label="clear" hidden></button></div>',
+    '</section></div>',
+  ].join("");
 
-  function filtered() {
-    const q = fold(st.search.trim());
-    return st.rows.filter((r) => (!st.filter || r.salesmen.includes(st.filter))
-      && (!q || fold(r.code).includes(q) || fold(r.name).includes(q)));
+  const $ = (s) => root.querySelector(s);
+  const search = $('[data-act="search"]');
+  const groupSelect = $(".sales-select");
+  const tbody = $("tbody");
+  const release = all ? createReleaseView($("#rs-pub"), sales, {
+    getLang, pageUrl, reloadReport: () => loadReport(), canPublish: () => !loading && ![...rows.values()].some((x) => x.saving),
+    onBusyChange: () => { for (const entry of rows.values()) paintRow(entry); },
+  }) : null;
+
+  function makeRow(data) {
+    const node = document.createElement("tr");
+    node.dataset.k = keyOf(data);
+    node.innerHTML = '<td class="customer"><strong></strong><span class="customer-meta"></span></td>'
+      + '<td class="balance num"><div><span class="mobile-label" data-label="overdue"></span><strong></strong></div>'
+      + '<div class="total"><span data-label="total"></span> <span class="total-value"></span></div></td>'
+      + '<td class="reason"><div class="previous" hidden><span data-label="last"></span><span class="previous-text"></span></div>'
+      + '<div class="reason-editor"><textarea rows="2" data-act="edit"></textarea>'
+      + '<button type="button" class="primary save" data-act="save"></button></div>'
+      + '<div class="row-status" aria-live="polite"></div></td>';
+    const field = node.querySelector("textarea");
+    field.value = data.reason;
+    return { node, data, field, draft: null, note: null, saving: false };
   }
 
-  function note(k) {
-    const n = st.notes.get(k);
-    return n ? `<div class="note ${n.cls || ""}">${esc(say(n))}</div>` : "";
+  function updateLabels(container) {
+    container.querySelectorAll("[data-label]").forEach((el) => { el.textContent = t(el.dataset.label); });
   }
 
-  function renderCard() {
-    const cur = sales.current;
-    const all = sales.role === "all";
-    const head = `<h2><span>${esc(cur ? fmt(t("title"), { week: cur.week }) : t("titleNone"))}</span><span class="sp"></span>${
-      st.item ? `<a href="${esc(st.item.webUrl)}" target="_blank" rel="noopener">${t("openFile")}</a>` : ""}
-      <button type="button" data-act="reload">${t("reload")}</button></h2>`;
-    if (st.loading) { card.innerHTML = `${head}<p class="muted">${t("loading")}</p>`; return; }
-    if (!cur) { card.innerHTML = `${head}<p class="muted">${all ? t("noWeek") : t("noWeekSales")}</p>`; return; }
-    const open = sales.isOpenWeek();
-    const names = [...new Set(st.rows.flatMap((r) => r.salesmen))].sort((a, b) => a.localeCompare(b, "vi"));
-    const rows = filtered();
-    const tools = `<div class="row">${all ? `<select data-act="filter"><option value="">${t("filterAll")}</option>${
-      names.map((n) => `<option ${n === st.filter ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
-      <input type="search" data-act="search" placeholder="${esc(t("search"))}" value="${esc(st.search)}">
-      <span class="muted">${fmt(t("count"), { n: rows.length })}</span></div>`;
-    const meta = `<p class="muted">${esc(fmt(t("opened"), { at: when(cur.published), by: cur.by || "" }))}${
-      all ? "" : " " + esc(t("hintSales"))}</p>`;
-    const c = t("cols");
-    const body = rows.length
-      ? `<div class="scroll"><table class="reasons"><thead><tr><th>${c.code}</th><th>${c.customer}</th>${all ? `<th>${c.salesman}</th>` : ""}
-        <th class="num">${c.overdue}</th><th class="num">${c.total}</th><th>${c.last}</th><th>${c.reason}</th></tr></thead><tbody>${
-        rows.map((r) => {
-          const k = keyOf(r);
-          const val = st.edits.has(k) ? st.edits.get(k) : r.reason;
-          const dirty = val.trim() !== r.reason.trim();
-          return `<tr data-k="${esc(k)}"><td>${esc(r.code)}</td><td>${esc(r.name)}</td>${all ? `<td>${esc(r.salesmen.join(", "))}</td>` : ""}
-            <td class="num">${r.overdue > 0.5 ? money(r.overdue) : ""}</td><td class="num">${money(r.total)}</td>
-            <td class="last">${esc(r.last)}</td>
-            <td class="reason"><textarea rows="2" data-act="edit" ${open ? "" : "readonly"}>${esc(val)}</textarea>
-              ${open ? `<button type="button" class="primary" data-act="save" ${dirty ? "" : "disabled"}>${t("save")}</button>` : ""}
-              ${note(k)}</td></tr>`;
-        }).join("")}</tbody></table></div>`
-      : `<p class="muted">${st.rows.length ? t("noMatch") : t("noRows")}</p>`;
-    card.innerHTML = head + meta + tools + body;
-  }
-
-  function renderPub() {
-    pubBox.hidden = sales.role !== "all";
-    if (pubBox.hidden) return;
-    const p = st.pub, info = p.info, cur = sales.current;
-    const lines = [];
-    if (!info) lines.push(`<p class="muted">${p.loaded ? t("noReport") : t("loading")}</p>`);
-    else {
-      lines.push(`<p>${esc(fmt(t("pubLatest"), { week: info.latest.week }))} ${
-        esc(cur ? fmt(t("pubCurrent"), { week: cur.week }) : t("pubNone"))}</p>`);
-      lines.push(`<p class="muted">${esc(t("pubHint"))}</p>`);
-      if (p.dirError) lines.push(msgHtml([p.dirError]));
-      const opts = (sel) => [`<option value="">${t("pick")}</option>`, `<option value="skip" ${sel?.skip ? "selected" : ""}>${t("skip")}</option>`,
-        ...(p.dir || []).map((u) => `<option value="${esc(u.upn)}" ${sel?.upn === u.upn ? "selected" : ""}>${esc(u.name)} (${esc(u.upn)})</option>`),
-        ...(sel?.upn && !(p.dir || []).some((u) => u.upn === sel.upn) ? [`<option value="${esc(sel.upn)}" selected>${esc(sel.name)} (${esc(sel.upn)})</option>`] : []),
-      ].join("");
-      lines.push(`<table><thead><tr><th>${t("colName")}</th><th class="num">${t("colCount")}</th><th>${t("colAccount")}</th></tr></thead><tbody>${
-        info.names.map((n) => `<tr><td>${esc(n)}</td><td class="num">${info.counts[n]}</td><td>
-          <select data-act="map" data-name="${esc(n)}" class="${p.map[n] ? "" : "need"}" ${p.busy ? "disabled" : ""}>${opts(p.map[n])}</select></td></tr>`).join("")
-      }</tbody></table>`);
-      const notifyReady = cur && cur.week === info.latest.week;
-      lines.push(`<div class="row"><button type="button" data-act="savemap" ${p.busy || !p.dirty ? "disabled" : ""}>${t("saveMap")}</button>
-        <button type="button" class="primary" data-act="publish" ${p.busy ? "disabled" : ""}>${t("publish")}</button>
-        <button type="button" data-act="notify" ${p.busy ? "disabled" : ""} title="${esc(notifyReady ? "" : fmt(t("notifyFirst"), { week: info.latest.week }))}">${t("notify")}</button>
-        ${p.busy ? `<span class="muted">${t("busy")}</span>` : ""}</div>`);
+  function paintRow(entry, translate = false) {
+    const { data, node, field, draft, note, saving } = entry;
+    const $row = (s) => node.querySelector(s);
+    if (translate) {
+      updateLabels(node);
+      $row(".customer strong").textContent = data.name;
+      $row(".customer-meta").textContent = [data.code, ...(all ? data.salesmen : [])].join(" · ");
+      $row(".balance strong").textContent = money(data.overdue);
+      $row(".balance strong").classList.toggle("overdue", data.overdue > 0);
+      $row(".total-value").textContent = money(data.total);
+      $row(".previous").hidden = !data.last;
+      $row(".previous-text").textContent = data.last;
+      field.setAttribute("aria-label", t("reasonFor", { name: data.name }));
     }
-    if (p.msg) lines.push(msgHtml(p.msg));
-    pubBox.innerHTML = `<h2>${t("pubTitle")}</h2>${lines.join("")}`;
+    const dirty = draft !== null && draft.trim() !== data.reason.trim();
+    const conflict = note?.key === "conflict";
+    const readOnly = locked || Boolean(item && !sales.isOpenWeek());
+    const button = $row("button");
+    node.classList.toggle("is-dirty", dirty);
+    field.readOnly = readOnly;
+    field.disabled = saving;
+    button.hidden = readOnly;
+    button.disabled = saving || release?.isPublishing() || (!dirty && !conflict);
+    const action = t(saving ? "saving" : conflict ? "overwrite" : "save");
+    button.setAttribute("aria-label", action);
+    if (saving) button.innerHTML = '<span class="spinner" aria-hidden="true"></span>';
+    else button.textContent = action;
+    const status = $row(".row-status");
+    const entries = [];
+    if (readOnly) entries.push(["chip neutral", t("locked")]);
+    if (note && !saving) {
+      const params = note.at ? { at: note.at.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) } : note.params;
+      entries.push([note.kind === "good" ? "chip good" : "inline-feedback bad", t(note.key, params)]);
+    } else if (saving) entries.push(["status-text", t("saving")]);
+    else if (dirty && !readOnly) entries.push(["status-text", t("unsaved")]);
+    else if (!readOnly && needsReason(data)) entries.push(["chip amber", t("absent")]);
+    const markup = entries.map(([cls, msg]) => '<span class="' + cls + '">' + escapeHtml(msg) + "</span>").join("");
+    if (status.innerHTML !== markup) status.innerHTML = markup;
   }
 
-  function render() { renderCard(); renderPub(); }
+  function progress(entries) {
+    const overdue = entries.filter(({ data }) => data.overdue > 0);
+    const complete = overdue.filter(({ data }) => !needsReason(data)).length;
+    return { n: overdue.length - complete, total: overdue.length, complete };
+  }
 
-  async function load() {
-    st.loading = true;
-    st.notes.clear();
-    renderCard();
+  function renderCounts() {
+    const entries = [...rows.values()];
+    const scoped = filters.sales ? entries.filter(({ data }) => data.salesmen.includes(filters.sales)) : entries;
+    const result = progress(scoped);
+    const progressBox = $(".reason-progress");
+    progressBox.hidden = all || loading || rows.size === 0;
+    $(".progress-copy").textContent = result.n ? t("progress", result) : t("complete");
+    $(".progress-copy").classList.toggle("good", result.n === 0);
+    const track = $("progress");
+    track.max = result.total || 1;
+    track.value = result.total ? result.complete : 1;
+    track.setAttribute("aria-label", $(".progress-copy").textContent);
+    const count = $(".filter-count");
+    count.textContent = visible.length + "/" + rows.size;
+    count.setAttribute("aria-label", t("counts", { n: visible.length, total: rows.size }));
+    if (!all) return;
+    for (const btn of $(".sales-list").querySelectorAll("button")) {
+      const own = btn.dataset.sales ? entries.filter(({ data }) => data.salesmen.includes(btn.dataset.sales)) : entries;
+      const { complete, total } = progress(own);
+      const num = btn.querySelector(".num");
+      num.textContent = complete + "/" + total;
+      num.classList.toggle("good", total === complete && total > 0);
+      btn.setAttribute("aria-pressed", String(btn.dataset.sales === filters.sales));
+    }
+    const summary = groupSelect.querySelector("summary");
+    summary.textContent = filters.sales || t("bySales");
+    summary.setAttribute("aria-label", t("bySales") + (filters.sales ? " · " + filters.sales : ""));
+    groupSelect.querySelectorAll("button").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.salesOption === filters.sales)));
+  }
+
+  function renderGroups() {
+    if (!all) return;
+    const names = [...new Set([...rows.values()].flatMap(({ data }) => data.salesmen))].sort((a, b) => a.localeCompare(b, locale()));
+    if (!names.includes(filters.sales)) filters.sales = "";
+    const groups = [["", t("all")], ...names.map((n) => [n, n])];
+    $(".sales-list").innerHTML = groups.map(([value, name]) =>
+      '<button type="button" data-sales="' + escapeHtml(value) + '"><span>' + escapeHtml(name) + '</span><span class="num"></span></button>').join("");
+    $(".sales-options").innerHTML = groups.map(([value, name]) =>
+      '<button type="button" data-sales-option="' + escapeHtml(value) + '">' + escapeHtml(name) + '</button>').join("");
+  }
+
+  function showListState() {
+    const haveRows = !loading && rows.size > 0;
+    $(".by-sales").hidden = !all || !haveRows;
+    $(".sales-select").hidden = !all || !haveRows;
+    $(".reason-filters").hidden = !haveRows;
+    $(".reason-filters .clear").hidden = !visible.length;
+    $(".reasons-scroll").hidden = !haveRows || !visible.length;
+    const empty = $(".reason-empty");
+    empty.hidden = haveRows && visible.length > 0;
+    const copy = $(".empty-copy");
+    copy.classList.remove("good");
+    if (loading) copy.innerHTML = loader + "<p>" + t("loading") + "</p>";
+    else if (!loadFailed && haveRows && filters.reason === "need" && !filters.search.trim()
+      && progress([...rows.values()].filter(({ data }) => !filters.sales || data.salesmen.includes(filters.sales))).n === 0) {
+      copy.textContent = t("complete");
+      copy.classList.add("good");
+    } else copy.textContent = t(loadFailed ? "loadError" : !week ? "noWeek" : haveRows ? "noMatch" : "noRows");
+    empty.querySelector("button").hidden = !haveRows || loadFailed;
+  }
+
+  function applyFilters() {
+    const q = fold(filters.search.trim());
+    visible = [...rows.values()].filter(({ data }) => (!filters.sales || data.salesmen.includes(filters.sales))
+      && (!q || fold(data.name).includes(q) || fold(data.code).includes(q))
+      && (filters.reason === "all" || (filters.reason === "need" ? needsReason(data) : !!data.reason.trim())))
+      .sort((a, b) => Number(needsReason(b.data)) - Number(needsReason(a.data)) || b.data.overdue - a.data.overdue);
+    tbody.replaceChildren(...visible.map(({ node }) => node));
+    $(".reasons-scroll").scrollTop = 0;
+    $(".reason-seg").dataset.active = filters.reason;
+    setSegment($(".reason-seg"), "reason", filters.reason);
+    showListState();
+    renderCounts();
+  }
+
+  function render() {
+    updateLabels(root);
+    $("[data-label='tabHint']").hidden = !all;
+    $("[data-label='salesHint']").hidden = all;
+    $("#reasons-title").textContent = t("title") + (week ? " · " + weekNumber(week) : "");
+    const link = $("#rs-file");
+    link.hidden = !item?.webUrl;
+    if (item?.webUrl) link.href = item.webUrl;
+    search.placeholder = t("search");
+    search.setAttribute("aria-label", t("search"));
+    $(".reason-seg").setAttribute("aria-label", t("filters"));
+    $('[data-act="reload"]').disabled = loading || [...rows.values()].some((entry) => entry.saving);
+    for (const entry of rows.values()) paintRow(entry, true);
+    renderGroups();
+    showListState();
+    renderCounts();
+    release?.render();
+  }
+
+  async function loadReport() {
+    loading = true;
+    loadFailed = false;
+    render();
     try {
       await sales.reloadCurrent();
-      if (sales.current?.report?.id) {
-        const { item, rows } = await sales.loadReport(sales.current.report.id);
-        st.item = item;
-        st.rows = sales.visibleRows(rows);
-        // Giữ chữ đang gõ dở nếu dòng còn đó; bỏ chữ của dòng đã biến mất
-        for (const k of [...st.edits.keys()]) if (!st.rows.some((r) => keyOf(r) === k)) st.edits.delete(k);
-      } else {
-        st.item = null;
-        st.rows = [];
+      const current = sales.current;
+      const result = current?.report?.id ? await sales.loadReport(current.report.id) : null;
+      const old = item?.id === result?.item.id ? new Map(rows) : new Map();
+      week = current?.week;
+      item = result?.item;
+      locked = false;
+      rows.clear();
+      for (const data of result ? sales.visibleRows(result.rows) : []) {
+        const entry = old.get(keyOf(data));
+        // Keep the edit baseline if an explicit refresh happens while there is a draft.
+        const next = entry && entry.draft !== null ? entry : makeRow(data);
+        if (next === entry) next.data = { ...data, reason: entry.data.reason };
+        rows.set(keyOf(data), next);
       }
+      onReady?.();
+    } catch (error) {
+      rows.clear();
+      item = null;
+      loadFailed = true;
+      onError(error);
     } finally {
-      st.loading = false;
-      renderCard();
-    }
-    if (sales.role === "all") await loadPub();
-  }
-
-  async function loadPub() {
-    const p = st.pub;
-    p.info = await sales.publishInfo();
-    p.loaded = true;
-    p.map = { ...(p.info?.map || {}) };
-    p.dirty = false;
-    renderPub();
-    if (!p.dir && p.info) {
-      try {
-        p.dir = await sales.directory();
-      } catch (e) {
-        p.dirError = e.code === "consent_missing" ? errMsg(e) : { key: "dirFailed", params: { detail: e.message }, cls: "bad" };
-      }
-      renderPub();
+      loading = false;
+      applyFilters();
+      render();
     }
   }
 
-  function rowOf(el) {
-    const k = el.closest("tr")?.dataset.k;
-    return { k, r: st.rows.find((x) => keyOf(x) === k) };
+  function syncActions() {
+    const saving = [...rows.values()].some((entry) => entry.saving);
+    $('[data-act="reload"]').disabled = loading || saving;
+    release?.updateAvailability();
   }
 
-  async function save(btn) {
-    const { k, r } = rowOf(btn);
-    if (!r) return;
-    const text = st.edits.has(k) ? st.edits.get(k) : r.reason;
-    btn.disabled = true;
-    st.notes.set(k, { key: "saving" });
-    btn.closest("td").querySelector(".note")?.remove();
-    btn.insertAdjacentHTML("afterend", note(k));
-    let res;
+  async function save(entry) {
+    if (!entry || loading || locked || entry.saving || release?.isPublishing() || !sales.isOpenWeek()) return;
+    const { data, draft } = entry;
+    entry.saving = true;
+    paintRow(entry);
+    syncActions();
+    let result;
     try {
-      res = await sales.saveReason(r, text, r.reason);
-    } catch (e) {
-      console.error(e);
-      res = { status: "error", detail: e.message || String(e) };
+      result = await sales.saveReason(data, draft ?? data.reason, data.reason);
+    } catch (error) {
+      result = { status: "error", detail: error.message || String(error) };
     }
-    if (res.status === "saved" || res.status === "unchanged") {
-      r.reason = res.reason;
-      st.edits.delete(k);
-      st.notes.set(k, res.status === "saved" ? { key: "saved", params: { at: new Date() }, cls: "good" } : { key: "unchanged", cls: "good" });
-    } else if (res.status === "conflict") {
-      r.reason = res.reason;   // lần bấm Lưu sau là cố ý thay lý do người khác vừa lưu
-      st.notes.set(k, { key: "conflict", params: { reason: res.reason }, cls: "bad" });
-    } else if (res.status === "error") {
-      st.notes.set(k, { key: "failed", params: { detail: res.detail }, cls: "bad" });
+    entry.saving = false;
+    const { status } = result;
+    if (status === "saved" || status === "unchanged") {
+      data.reason = result.reason;
+      entry.draft = null;
+      entry.field.value = result.reason;
+      entry.note = { key: status, kind: "good", at: status === "saved" ? new Date() : null };
+    } else if (status === "conflict") {
+      data.reason = result.reason;
+      entry.note = { key: "conflict", params: { reason: result.reason } };
+    } else if (status === "locked") {
+      locked = true;
+      entry.note = { key: "lockedHint" };
+      for (const other of rows.values()) if (other !== entry) paintRow(other);
     } else {
-      st.notes.set(k, { key: res.status, cls: "bad" });
+      entry.note = status === "error" ? { key: "failed", params: { detail: result.detail } } : { key: status };
     }
-    renderCard();
+    paintRow(entry);
+    renderCounts();
+    syncActions();
   }
 
-  async function busy(fn) {
-    st.pub.busy = true;
-    st.pub.msg = null;
-    renderPub();
-    try {
-      await fn();
-    } catch (e) {
-      console.error(e);
-      st.pub.msg = [errMsg(e)];
-    } finally {
-      st.pub.busy = false;
-      renderPub();
-    }
-  }
-
-  async function saveMap() {
-    await sales.saveSalesmen(st.pub.map);
-    st.pub.dirty = false;
-  }
-
-  async function publish() {
-    if (st.pub.dirty) await saveMap();
-    const res = await sales.publish();
-    if (res.status === "unmapped") {
-      st.pub.msg = [{ key: "unmapped", params: { n: res.unmapped.length, list: res.unmapped.join(", ") }, cls: "bad" }];
-      return;
-    }
-    if (res.status === "no_report") { st.pub.msg = [{ key: "noReport", cls: "bad" }]; return; }
-    st.pub.msg = [{ key: "published", params: { week: res.week, n: res.granted, r: res.revoked }, cls: "good" }];
-    const msg = st.pub.msg;
-    await load();
-    st.pub.msg = msg;
-  }
-
-  async function notify() {
-    const info = st.pub.info, cur = sales.current;
-    if (!cur || (info && cur.week !== info.latest.week)) {
-      st.pub.msg = [{ key: "notifyFirst", params: { week: info?.latest.week || "" }, cls: "bad" }];
-      return;
-    }
-    let res = await sales.notify(getLang(), pageUrl);
-    if (res.status === "already") {
-      if (!window.confirm(fmt(t("notifyAgain"), { week: cur.week }))) return;
-      res = await sales.notify(getLang(), pageUrl, { force: true });
-    }
-    if (res.status === "not_published") { st.pub.msg = [{ key: "notPublished", cls: "bad" }]; return; }
-    const name = (upn) => sales.current?.sales?.[upn]?.name || upn;
-    const parts = [{ key: "notified", params: { n: res.sent.length }, cls: "good" }];
-    if (res.skipped.length) parts.push({ key: "notifySelf", params: { list: res.skipped.map(name).join(", ") }, cls: "muted" });
-    if (res.failed.length) {
-      parts.push({ key: "notifyFailed", cls: "bad",
-        params: { list: res.failed.map((f) => `${f.name || f.upn} (${f.message.slice(0, 120)})`).join("; ") } });
-    }
-    st.pub.msg = parts;
-  }
-
-  root.addEventListener("input", (e) => {
-    const el = e.target;
-    if (el.dataset.act === "edit") {
-      const { k, r } = rowOf(el);
-      if (!r) return;
-      st.edits.set(k, el.value);
-      const btn = el.parentElement.querySelector('[data-act="save"]');
-      if (btn) btn.disabled = el.value.trim() === r.reason.trim();
-    } else if (el.dataset.act === "search") {
-      st.search = el.value;
-      const pos = el.selectionStart;
-      renderCard();
-      const box = card.querySelector('[data-act="search"]');
-      box.focus();
-      box.setSelectionRange(pos, pos);
+  const entryOf = (el) => rows.get(el.closest("tr")?.dataset.k);
+  root.addEventListener("input", ({ target }) => {
+    if (target === search) {
+      filters.search = search.value;
+      applyFilters();
+    } else if (target.dataset.act === "edit") {
+      const entry = entryOf(target);
+      entry.draft = target.value;
+      if (entry.note?.kind === "good") entry.note = null;
+      paintRow(entry);
     }
   });
-  root.addEventListener("change", (e) => {
-    const el = e.target;
-    if (el.dataset.act === "filter") { st.filter = el.value; renderCard(); }
-    if (el.dataset.act === "map") {
-      const n = el.dataset.name, v = el.value;
-      if (!v) delete st.pub.map[n];
-      else if (v === "skip") st.pub.map[n] = { skip: true };
-      else {
-        const u = (st.pub.dir || []).find((x) => x.upn === v);
-        st.pub.map[n] = { upn: v, id: u?.id || st.pub.map[n]?.id, name: u?.name || st.pub.map[n]?.name || v };
-      }
-      st.pub.dirty = true;
-      st.pub.msg = null;
-      renderPub();
-    }
+  groupSelect.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !groupSelect.open) return;
+    groupSelect.open = false;
+    groupSelect.querySelector("summary").focus();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (groupSelect.open && !groupSelect.contains(e.target)) groupSelect.open = false;
   });
   root.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-act]");
-    if (!el) return;
-    const act = el.dataset.act;
-    if (act === "save") save(el);
-    else if (act === "reload") load().catch(onError);
-    else if (act === "savemap") busy(async () => { await saveMap(); st.pub.msg = [{ key: "mapSaved", cls: "good" }]; });
-    else if (act === "publish") busy(publish);
-    else if (act === "notify") busy(notify);
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.act === "save") save(entryOf(btn));
+    else if (btn.dataset.act === "reload") load();
+    else if (btn.dataset.act === "clear") {
+      Object.assign(filters, { sales: "", reason: "all", search: "" });
+      search.value = "";
+      applyFilters();
+      search.focus();
+    } else if (btn.dataset.reason) {
+      filters.reason = btn.dataset.reason;
+      applyFilters();
+    } else if ("sales" in btn.dataset || "salesOption" in btn.dataset) {
+      filters.sales = btn.dataset.sales ?? btn.dataset.salesOption;
+      applyFilters();
+      if (groupSelect.open) {
+        groupSelect.open = false;
+        groupSelect.querySelector("summary").focus();
+      }
+    }
   });
 
-  return { load, render };
+  async function load() {
+    await Promise.all([loadReport(), release?.load()]);
+  }
+
+  render();
+  return { load, render, refreshRelease: () => release?.load() };
 }

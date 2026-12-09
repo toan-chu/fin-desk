@@ -52,6 +52,8 @@ Tuyệt đối không được xảy ra: lý do ghi vào dòng của khách khá
 - [ ] Thử thật bằng một tài khoản Sales (đăng nhập, chỉ thấy dòng của mình, lưu) — sau khi user gỡ quyền đọc `master/` của nhóm Commercial
 - [ ] README: cách dùng tab Lý do Sales cho FIN và Sales khi đóng phiếu
 - [ ] User chọn (09/12): không thử cấp quyền thật trên W49; lần thật đầu là Ranee với W50 — chạy tuần, tab Lý do Sales, nối tên, Mở cho Sales, Gửi thông báo; claude soát kết quả (quyền file W50, `current.json`, tin Teams, một Sales đăng nhập) rồi mới chuyển chờ-soát
+- [x] User cấp quyền Teams cho app (`Chat.Create`, `ChatMessage.Send`: Granted for TRUSTANA) và gỡ Commercial ở `debtor/master/`, `debtor/raw/`; `debtor/` vẫn để Commercial Can view (ảnh user gửi 09/12)
+- [ ] User đổi kế hoạch (09/12): thiết kế lại giao diện trước, rồi user và Ranee thử lại W49 (thay cho lần đầu với W50); khớp thì xong; chạy thêm 1–2 tuần rồi bỏ weekly debtor chạy trên máy FIN
 
 ## AUDIT
 Báo cáo của người làm:
@@ -96,7 +98,7 @@ Lệch so với đề bài:
 - KB1 ghi "ô tìm người trong danh bạ": làm thành danh sách thả xuống toàn bộ tài khoản đang dùng (28 người), FIN chọn trong danh sách.
 - KB2, KB3, KB4 (với tài khoản Sales thật), KB6 (lưu thật): chưa chạy thật; mới đạt trên SharePoint giả và phiên Excel không lưu.
 Câu hỏi còn treo cho user: cách thử thật Mở cho Sales và người nhận tin Teams thử (ghi ở STATE).
--- claude - 2026-12-09 14:20 UTC+7
+-- claude - 2026-12-09 14:09 UTC+7
 Giả định kỹ thuật:
 [GIẢ ĐỊNH KỸ THUẬT] Vai trò "thấy hết" = đọc được `debtor/master/_tool/so-ghi.json`; không đọc được là Sales.
 Vì sao chọn: quyền SharePoint là nguồn sự thật duy nhất, không phải giữ danh sách người dùng riêng.
@@ -126,4 +128,4 @@ Lessons: không dùng Power Automate (user hỏi "Có cách nào ko dùng power 
 Failure: phép thử Python giữ sheet "History" xanh nhưng Excel trên SharePoint không cho tạo sheet tên "History" (Graph 400): openpyxl không chặn tên Excel giữ riêng, nên phép thử chỉ dùng openpyxl không bắt được. Bắt được nhờ thử thật trong phiên không lưu; đổi tên thành `Reason History` và thêm phép thử Node chặn tên đó. Đổi tiếng Anh còn sót câu báo tiếng Việt (câu báo dịch sẵn lúc lưu); đã sửa.
 Báo lỗi giả: không
 Lessons: tên sheet, bảng, công thức Excel phải thử bằng Graph trên SharePoint (phiên không lưu), không chỉ bằng openpyxl. Câu báo trên giao diện giữ dạng khoá + tham số, chỉ dịch lúc vẽ.
--- claude - 2026-12-09 14:20 UTC+7
+-- claude - 2026-12-09 14:09 UTC+7

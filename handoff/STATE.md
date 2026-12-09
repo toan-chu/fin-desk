@@ -1,4 +1,4 @@
-Cập nhật: 2026-12-09 14:35 UTC+7 - bởi claude
+Cập nhật: 2026-12-09 15:05 UTC+7 - bởi claude
 
 ## Việc đang mở
 FD-03 - người làm claude - đang-làm - vòng 1/2 - Sales ghi lý do trên web (code xong, còn thử thật cấp quyền và Teams)
@@ -11,14 +11,15 @@ FD-03 - người làm claude - đang-làm - vòng 1/2 - Sales ghi lý do trên w
 - 09/12: trang web (MSAL + Graph + Web Worker) chạy thật W49 trên SharePoint bằng tài khoản user (localhost:5500, Chrome SSO): báo cáo ở gốc `debtor/`, 6 file vào `raw/2026-W49/`, chạy lại giữ cùng ID và lý do. Trên SharePoint giả: dời báo cáo đi rồi chạy lại vẫn ghi đúng file, thiếu file thì không đổi gì. User miễn codex soát FD-01, FD-02.
 
 ## Vừa đóng
+FD-04 - đóng-đạt - 2026-12-09 (giao diện theo Control Tower; claude soát lại trên SharePoint giả, Node 23/23, pytest 122)
 FD-02 - đóng-đạt - 2026-12-09 (chạy thật W49 trên SharePoint: 37,5 giây, khớp bản FIN 11:03 66/67, lý do 24/24)
 FD-01 - đóng-đạt - 2026-12-09 (user miễn codex soát; claude chạy lại kịch bản 2–5)
 
 ## Đang treo, cần user
 1. User đẩy code (GitHub Desktop), chờ tab Actions xanh, mở https://toan-chu.github.io/fin-desk/ kiểm trang trên GitHub Pages đăng nhập được (đã chạy thật ở localhost, chưa ở Pages).
 2. Chuyển giao trước khi chạy W50: `debtor/` đã có báo cáo W49 do web chạy (số theo credit term hiện tại, lý do Sales tới sáng 09/12). Nếu Sales/FIN còn ghi lý do W49 vào bản trong `Cong-No-Workspace` thì trước W50 phải chép các lý do đó sang bản trong `debtor/`, hoặc đưa bản đó vào gốc `debtor/` rồi bấm Chạy lại tuần W49. Ai làm việc này, FIN hay user?
-3. Mockup giao diện fin-desk: chưa thấy artifact nào ngoài Control Tower; giao diện hiện là bản tạm hai thứ tiếng.
-4. FD-03 cần user: (a) app Entra `fin-desk` thêm quyền Delegated `Chat.Create`, `ChatMessage.Send` rồi Grant admin consent (thử 09/12 báo AADSTS65001); (b) gỡ quyền đọc của nhóm "Commercial | TRUSTANA Members" ở `debtor/master/` và `debtor/raw/` — chưa gỡ thì Sales đăng nhập vẫn được coi là "thấy hết"; (c) user chọn 09/12: lần thật đầu là Ranee với W50 (không thử cấp quyền trên W49); (a), (b) phải xong trước lúc đó. Chưa kiểm được Ranee (thành viên Finance, không phải chủ site) có được cấp quyền file cho Sales không: nếu Mở cho Sales báo lỗi quyền, phương án dự phòng ghi ở AUDIT FD-03. W49 có 7 khách không ghi Salesman: chỉ FIN thấy.
+3. FD-04 đã đóng. Việc tiếp theo: user commit và push, kiểm https://toan-chu.github.io/fin-desk/ đăng nhập được, rồi user và Ranee thử W49 thật (FD-03).
+4. FD-03: user đã cấp quyền Teams cho app và gỡ Commercial ở `master/`, `raw/` (09/12); Check Permissions trên `master/`: một Sales ra None, CEO ra Full Control, nên web nhận đúng vai trò. Kế hoạch user chốt: giao diện xong (FD-04); user và Ranee thử lại W49 trên web; khớp thì xong, chạy thêm 1–2 tuần rồi bỏ weekly debtor trên máy FIN. Chưa kiểm được Ranee có được cấp quyền file cho Sales không: lỗi quyền khi bấm Mở cho Sales thì xem phương án dự phòng ở AUDIT FD-03.
 5. Các phiếu WR-12, WR-13, WR-15, WR-16, WR-17 của repo cũ còn chờ-soát, WR-02 và WR-14 chờ-đề-bài (`handoff/archive/weekly-debtor/`). Giả định: code hiện tại là mốc chuyển; các phiếu đó đóng hoặc chuyển thành phiếu mới khi FIN nghiệm thu.
 6. Đề xuất luật cho RULES: "Không ghi, sửa hay xoá file trong `Cong-No-Workspace`; chỉ đọc để chuyển dữ liệu, tới khi user tắt nó."
 7. User nói "Codex ko cần soát đâu" (09/12). Đề xuất luật nếu user muốn áp lâu dài: "Phiếu fin-desk không chờ codex soát; người làm tự chạy lại kịch bản test, dán kết quả vào AUDIT, user nghiệm thu bằng lần chạy thật." Hiện mới áp cho FD-01 và FD-02.

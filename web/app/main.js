@@ -1,4 +1,4 @@
-// Giao diện tạm của fin-desk: tab Chạy tuần (FD-02) và tab Lý do Sales (FD-03). Giao diện thật lấy từ mockup ở phiếu sau.
+// Fin Desk: khung trang, ngôn ngữ và tab Chạy tuần.
 // Người thấy hết (đọc được master/) có cả hai tab; Sales chỉ có tab Lý do Sales.
 // Chữ của nền tảng có hai bản vi/en; tên file và nhật ký động cơ là nội dung, giữ nguyên.
 import { initAuth, login, logout, getToken, currentAccount } from "./auth.js";
@@ -6,11 +6,15 @@ import { DebtorDesk } from "./debtor.js";
 import { createGraph } from "./graph.js";
 import { SalesDesk } from "./sales.js";
 import { createReasonsView } from "./reasons-view.js";
+import { loader, setSegment } from "./view-controls.js";
 
 const T = {
   vi: {
-    title: "Công nợ tuần", lang: "English", tabRun: "Chạy tuần", tabReasons: "Lý do Sales", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
-    signinHint: "Đăng nhập bằng tài khoản Microsoft của công ty để chạy báo cáo công nợ tuần.",
+    tabRun: "Chạy tuần", tabReasons: "Lý do Sales", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
+    language: "Ngôn ngữ", tabs: "Công nợ tuần", fullRole: "Toàn bộ", salesRole: "Sales",
+    signinHint: "Đăng nhập bằng tài khoản Microsoft của công ty để xem báo cáo công nợ tuần.",
+    loadingSession: "Đang kiểm tra đăng nhập…", loadingDesk: "Đang đọc quyền và tuần đã mở…", loadingFiles: "Đang đọc thư mục SharePoint…",
+    runTabHint: "Chạy xong, sang Lý do Sales để mở báo cáo tuần và gửi tin Teams.",
     folder: "Thư mục debtor/ trên SharePoint", open: "Mở trên SharePoint", refresh: "Tải lại", empty: "Gốc debtor/ đang trống.",
     name: "Tên file", size: "Dung lượng", modified: "Sửa lúc",
     runTitle: "Chạy", run: "Chạy tuần mới", rerun: "Chạy lại tuần", noWeek: "Chưa có tuần nào trong raw/",
@@ -40,8 +44,11 @@ const T = {
     },
   },
   en: {
-    title: "Weekly receivables", lang: "Tiếng Việt", tabRun: "Run week", tabReasons: "Sales reasons", signin: "Sign in with Microsoft", signout: "Sign out",
-    signinHint: "Sign in with your company Microsoft account to run the weekly receivables report.",
+    tabRun: "Run week", tabReasons: "Sales reasons", signin: "Sign in with Microsoft", signout: "Sign out",
+    language: "Language", tabs: "Weekly receivables", fullRole: "Full access", salesRole: "Sales",
+    signinHint: "Sign in with your company Microsoft account to view the weekly receivables report.",
+    loadingSession: "Checking your sign-in…", loadingDesk: "Reading access and the open week…", loadingFiles: "Reading the SharePoint folder…",
+    runTabHint: "After running the week, go to Sales reasons to open the report and send Teams messages.",
     folder: "debtor/ folder on SharePoint", open: "Open in SharePoint", refresh: "Refresh", empty: "The debtor/ folder is empty.",
     name: "File name", size: "Size", modified: "Modified",
     runTitle: "Run", run: "Run new week", rerun: "Re-run week", noWeek: "No weeks in raw/ yet",
@@ -74,12 +81,13 @@ const T = {
 
 const cfg = window.FIN_DESK_CONFIG;
 const $ = (s) => document.querySelector(s);
-let lang = localStorage.getItem("fin-desk-lang") || "vi";
+let lang = localStorage.getItem("fin-desk-lang") === "en" ? "en" : "vi";
 let desk = null;
 let sales = null;
 let view = null;
-let tab = localStorage.getItem("fin-desk-tab") || "run";
+let tab = localStorage.getItem("fin-desk-tab") === "reasons" ? "reasons" : "run";
 let state = { listing: null, steps: {}, outcome: null, busy: false, error: null };
+let fatal = null;
 
 const fmt = (s, p = {}) => s.replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? `{${k}}`));
 const t = (k) => k.split(".").reduce((o, x) => o?.[x], T[lang]);
@@ -97,20 +105,30 @@ function codeText(v) {
 function renderStatic() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
-  $("#lang").textContent = t("lang");
+  $("#lang").setAttribute("aria-label", t("language"));
+  $("#tabs").setAttribute("aria-label", t("tabs"));
+  $("#week").setAttribute("aria-label", t("rerun"));
+  $("#role").textContent = t(sales?.role === "all" ? "fullRole" : "salesRole");
+  setSegment($("#lang"), "lang", lang);
+  renderFatal();
 }
 
 function renderListing() {
   const L = state.listing;
-  if (!L) return;
+  if (!L) {
+    $("#files").innerHTML = `<p class="inline-loading" role="status">${loader}${t("loadingFiles")}</p>`;
+    return;
+  }
   $("#open").href = L.url;
   $("#files").innerHTML = L.files.length
     ? `<table><thead><tr><th>${t("name")}</th><th class="num">${t("size")}</th><th>${t("modified")}</th></tr></thead><tbody>${
-      L.files.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${Math.round(x.size / 1024).toLocaleString()} KB</td><td>${
+      L.files.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${Math.round(x.size / 1024).toLocaleString(lang === "vi" ? "vi-VN" : "en-GB")} KB</td><td>${
         new Date(x.lastModifiedDateTime).toLocaleString(lang === "vi" ? "vi-VN" : "en-GB")}</td></tr>`).join("")}</tbody></table>`
     : `<p class="muted">${t("empty")}</p>`;
   const sel = $("#week");
+  const previousWeek = sel.value;
   sel.innerHTML = L.weeks.length ? L.weeks.map((w) => `<option>${esc(w)}</option>`).join("") : `<option value="">${t("noWeek")}</option>`;
+  if (L.weeks.includes(previousWeek)) sel.value = previousWeek;
 }
 
 function renderRun() {
@@ -152,7 +170,7 @@ function renderTabs() {
   if (!all) tab = "reasons";
   $("#pane-run").hidden = tab !== "run";
   $("#pane-reasons").hidden = tab !== "reasons";
-  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  setSegment($("#tabs"), "tab", tab);
 }
 
 function render() { renderStatic(); renderTabs(); renderListing(); renderRun(); view?.render(); }
@@ -183,20 +201,38 @@ async function go(rerunWeek) {
     state.busy = false;
     try { state.listing = await desk.list(); } catch { /* giữ danh sách cũ */ }
     render();
+    if (state.outcome?.status === "ok") view?.refreshRelease().catch(showFatal);
   }
 }
 
-async function start() {
+export async function start({
+  signIn = login, signOut = logout, getAccount = () => initAuth(cfg), initialTab = tab,
+  getSales = async () => {
+    const graph = createGraph(getToken);
+    return new SalesDesk(cfg, graph, await graph.me());
+  },
+  getDesk = () => new DebtorDesk(cfg, getToken), pageUrl = cfg?.entra.redirectUri,
+} = {}) {
+  tab = initialTab;
   renderStatic();
-  $("#lang").onclick = () => { lang = lang === "vi" ? "en" : "vi"; localStorage.setItem("fin-desk-lang", lang); render(); };
-  const acc = await initAuth(cfg);
+  $("#lang").onclick = (e) => {
+    const next = e.target.closest("[data-lang]")?.dataset.lang;
+    if (!next || next === lang) return;
+    lang = next;
+    localStorage.setItem("fin-desk-lang", lang);
+    render();
+  };
+  $("#signin").onclick = () => signIn();
+  $("#signout").onclick = () => signOut();
+  const acc = await getAccount();
   $("#signin-box").hidden = !!acc;
-  $("#desk").hidden = !acc;
+  $("#account").hidden = !acc;
   $("#who").textContent = acc ? acc.name || acc.username : "";
   $("#signout").hidden = !acc;
-  $("#signin").onclick = () => login();
-  $("#signout").onclick = () => logout();
+  $("#page-loader").hidden = !acc;
   if (!acc) return;
+  $("#page-load-text").dataset.t = "loadingDesk";
+  $("#page-load-text").textContent = t("loadingDesk");
   $("#tabs").onclick = (e) => {
     const b = e.target.closest("[data-tab]");
     if (!b) return;
@@ -205,14 +241,22 @@ async function start() {
     renderTabs();
   };
   try {
-    const g = createGraph(getToken);
-    sales = new SalesDesk(cfg, g, await g.me());
+    sales = await getSales();
     await sales.open();
-    view = createReasonsView($("#pane-reasons"), sales, { getLang: () => lang, pageUrl: cfg.entra.redirectUri, onError: showFatal });
+    view = createReasonsView($("#pane-reasons"), sales, {
+      getLang: () => lang, pageUrl, onError: (error) => showFatal(error, "reasons"),
+      onReady: () => {
+        if (fatal?.source !== "reasons") return;
+        fatal = null;
+        renderFatal();
+      },
+    });
     render();
+    $("#page-loader").hidden = true;
+    $("#desk").hidden = false;
     view.load().catch(showFatal);
     if (sales.role !== "all") return;
-    desk = new DebtorDesk(cfg, getToken);
+    desk = getDesk();
     $("#refresh").onclick = () => refresh().catch(showFatal);
     $("#run").onclick = () => go(null);
     $("#rerun").onclick = () => { if ($("#week").value) go($("#week").value); };
@@ -224,11 +268,19 @@ async function start() {
   }
 }
 
-function showFatal(e) {
+function showFatal(e, source = "desk") {
   console.error(e);
-  $("#fatal").textContent = e.code ? codeText({ code: e.code, ...e.params }) : String(e.message || e);
-  $("#fatal-box").hidden = false;
+  fatal = e.code ? { code: e.code, detail: e.message, ...e.params } : { code: "other", detail: String(e.message || e) };
+  fatal.source = source;
+  $("#page-loader").hidden = true;
+  renderFatal();
+}
+
+function renderFatal() {
+  $("#fatal-box").hidden = !fatal;
+  if (!fatal) return;
+  $("#fatal").textContent = codeText(fatal);
 }
 
 window.finDesk = { get desk() { return desk; }, get sales() { return sales; }, get state() { return state; } };   // để soi lỗi trong console
-start().catch(showFatal);
+if (document.querySelector("[data-desk-entry]")) start().catch(showFatal);

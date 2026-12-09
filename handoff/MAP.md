@@ -8,12 +8,13 @@ Kiến trúc hiện tại. Cập nhật trước khi đổi kiến trúc trong c
 fin-desk/
 ├─ AGENTS.md · README.md · LICENSE · .gitignore
 ├─ web/                     trang tĩnh chạy trên GitHub Pages (đăng nhập Microsoft, đọc/ghi SharePoint qua Graph)
-│  ├─ index.html            trang chạy công nợ tuần (giao diện tạm, giao diện thật lấy từ artifact Claude Design sau)
+│  ├─ index.html            khung Fin Desk, đăng nhập và hai tab công nợ tuần
 │  ├─ config.js             client ID, tenant ID, site SharePoint, đường dẫn và tên các thư mục
 │  ├─ app/                  mã của trang: giao diện vi/en (main.js), đăng nhập MSAL (auth.js), gọi Graph (graph.js),
-│  │                        điều phối một lần chạy (debtor.js), Python chạy trong Web Worker (worker.js)
-│  ├─ tests/                phép thử Node (node --test web/tests) cho phần không cần trình duyệt
-│  ├─ debtor/               mã dashboard cũ để dùng lại sau: charts.js, status-view.js, CSS, font; chưa nối vào web
+│  │                        điều phối một lần chạy (debtor.js), Python chạy trong Web Worker (worker.js),
+│  │                        giao diện Control Tower (desk.css, reasons-view.js, release-view.js)
+│  ├─ tests/                phép thử Node và trang thử hai vai với SharePoint giả
+│  ├─ debtor/               dashboard cũ, chia sẻ fonts.css và các tệp font với Fin Desk
 │  └─ incentive/            giao diện incentive cũ để dùng lại sau (tạm hoãn)
 ├─ modules/
 │  ├─ debtor/               từ repo weekly-debtor (commit d1c8004), đã bỏ phần cài đặt trên Windows
