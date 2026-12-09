@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SalesDesk } from "../app/sales.js";
-import { CFG, TOOL, sample, fakeSharePoint } from "./fixtures.mjs";
+import { CFG, TOOL, sample, summarySheet, fakeSharePoint } from "./fixtures.mjs";
 
 const WS = CFG.sharepoint.debtor.workspace;
 const N49 = "2026_W49_Credit_Report_X.xlsx", N50 = "2026_W50_Credit_Report_X.xlsx";
@@ -13,10 +13,11 @@ const sale = (u, salesmen) => ({ [u.userPrincipalName.toLowerCase()]: { name: u.
 const current = (id, week, sales, notified = {}) => ({ week, report: { id, name: id === "R50" ? N50 : N49 }, sales, notified });
 const W50 = () => current("R50", "2026-W50", { ...sale(AN, ["An Nguyen"]), ...sale(BINH, ["Binh Tran"]) });
 
-async function setup(me, { cur = W50(), canReadMaster = me === FIN, salesmen = null } = {}) {
+async function setup(me, { cur = W50(), canReadMaster = me === FIN, salesmen = null, team = null } = {}) {
   const sp = fakeSharePoint({ canReadMaster });
   sp.addReport("R49", N49, sample());
-  sp.addReport("R50", N50, sample());
+  sp.addReport("R50", N50, sample(), { Summary: summarySheet() });
+  if (team) sp.putJson(`${TOOL}/team.json`, team);
   if (cur) sp.putJson(`${WS}/current.json`, cur);
   sp.putJson(`${TOOL}/so-ghi.json`, {});
   sp.putJson(`${TOOL}/reports.json`, { weeks: { "2026-W49": { id: "R49", name: N49 }, "2026-W50": { id: "R50", name: N50 } } });
@@ -209,4 +210,106 @@ test("khung phát hành đọc tuần mới nhất nhưng không đổi báo cá
   const r = row(rows, "C002");
   assert.equal((await desk.saveReason(r, "mới", r.reason)).status, "saved");
   assert.deepEqual(book("R49").writes, [["O8", "mới"]]);
+});
+
+const HEAD = { upn: "head@x.test", id: "u-head", name: "Head FIN" };
+const BOSS = { upn: "boss@x.test", id: "u-boss", name: "Boss", mail: "boss.mail@x.test" };
+const CEO = { upn: "ceo@x.test", id: "u-ceo", name: "CEO" };
+const TEAM = { headFin: [HEAD, { upn: "fin@x.test", id: "u-fin", name: "Fin" }], leaders: [CEO, HEAD], managers: { "an@x.test": BOSS, "Binh@x.test": HEAD } };
+const mails = (sp) => sp.log.filter((x) => x[0] === "mail").map((x) => x[1]);
+const to = (m, k = "toRecipients") => m[k].map((r) => r.emailAddress.address);
+
+test("thư Outlook: To Sales, CC quản lý + Head FIN, bỏ trùng và bỏ người bấm; thư tổng hợp To lãnh đạo, CC Head FIN", async () => {
+  const { desk, sp } = await setup(FIN, { team: TEAM });
+  const res = await desk.notify("vi", "https://desk.test/");
+  assert.deepEqual(res.sent, ["an@x.test", "binh@x.test"]);
+  assert.deepEqual(res.mailed, ["an@x.test", "binh@x.test"]);
+  assert.equal(res.leaders, true);
+  const [an, binh, lead] = mails(sp);
+  assert.deepEqual(to(an), ["an@x.test"]);
+  assert.deepEqual(to(an, "ccRecipients"), ["boss.mail@x.test", "head@x.test"]);
+  assert.deepEqual(to(binh, "ccRecipients"), ["head@x.test"]);          // quản lý trùng Head FIN: một lần
+  assert.ok(![...to(an, "ccRecipients"), ...to(binh, "ccRecipients")].includes("fin@x.test"));   // người bấm không tự CC
+  assert.match(an.subject, /2026-W50: 1 khách cần lý do/);
+  assert.equal(an.body.contentType, "HTML");
+  assert.match(an.body.content, /Alpha Co/);                             // quá hạn, chưa có lý do
+  assert.doesNotMatch(an.body.content, /Beta/);                          // không quá hạn
+  assert.match(an.body.content, /29\/11\/2026 – 05\/12\/2026/);
+  assert.deepEqual(to(lead), ["ceo@x.test", "head@x.test"]);
+  assert.deepEqual(to(lead, "ccRecipients"), []);                        // Head FIN đã ở To
+  assert.match(lead.body.content, /180/);
+  assert.match(lead.body.content, /Gamma/);
+  const cur = sp.readJson(`${WS}/current.json`);
+  assert.deepEqual(Object.keys(cur.mailed), ["an@x.test", "binh@x.test"]);
+  assert.ok(cur.leadersMailed);
+  assert.equal((await desk.notify("vi", "https://desk.test/")).status, "already");
+  assert.equal(mails(sp).length, 3);
+});
+
+test("chưa được cấp quyền gửi thư: kiểm trước, không gửi tin Teams hay thư nào", async () => {
+  const { desk, sp } = await setup(FIN, { team: TEAM });
+  sp.g.ready = async (scopes) => {
+    if (scopes.includes("Mail.Send")) throw Object.assign(new Error("AADSTS65001"), { code: "consent_missing", params: { scopes: "Mail.Send" } });
+    return true;
+  };
+  await assert.rejects(desk.notify("vi", "https://desk.test/"), (e) => e.code === "consent_missing");
+  assert.deepEqual(sp.log.filter((x) => x[0] === "send" || x[0] === "mail"), []);
+  assert.deepEqual(sp.readJson(`${WS}/current.json`).notified, {});
+});
+
+test("thư lỗi một người vẫn gửi người khác và vẫn gửi tin Teams; thiếu quản lý thì chỉ CC Head FIN", async () => {
+  const { desk, sp } = await setup(FIN, { team: { headFin: [HEAD], leaders: [], managers: {} } });
+  const send = sp.g.sendMail;
+  sp.g.sendMail = async (m) => {
+    if (m.toRecipients[0].emailAddress.address === "an@x.test") throw Object.assign(new Error("mailbox full"), { status: 500 });
+    return send(m);
+  };
+  const res = await desk.notify("en", "https://desk.test/");
+  assert.deepEqual(res.sent, ["an@x.test", "binh@x.test"]);
+  assert.deepEqual(res.mailed, ["binh@x.test"]);
+  assert.deepEqual(res.failed.map((f) => [f.upn, f.channel]), [["an@x.test", "mail"]]);
+  assert.deepEqual(res.missingManager, ["An", "Binh"]);
+  assert.equal(res.leaders, false);
+  const [binh] = mails(sp);
+  assert.deepEqual(to(binh, "ccRecipients"), ["head@x.test"]);
+  assert.match(binh.subject, /^Receivables 2026-W50/);
+});
+
+test("phát hành tuần mới xoá dấu đã gửi thư; phát hành lại cùng tuần giữ dấu", async () => {
+  const MAPX = { "An Nguyen": { upn: "an@x.test", id: "u-an", name: "An", mail: "an.mail@x.test" }, "Binh Tran": { upn: "binh@x.test", id: "u-binh", name: "Binh" }, Admin: { skip: true } };
+  const prev = { ...current("R50", "2026-W50", sale(AN, ["An Nguyen"]), { "an@x.test": "t1" }), mailed: { "an@x.test": "t1" }, leadersMailed: "t1" };
+  const same = await setup(FIN, { cur: prev, salesmen: MAPX });
+  await same.desk.publish();
+  const a = same.sp.readJson(`${WS}/current.json`);
+  assert.deepEqual(a.mailed, { "an@x.test": "t1" });
+  assert.equal(a.leadersMailed, "t1");
+  assert.equal(a.sales["an@x.test"].mail, "an.mail@x.test");
+  const older = await setup(FIN, { cur: { ...prev, report: { id: "R49", name: N49 } }, salesmen: MAPX });
+  await older.desk.publish();
+  const b = older.sp.readJson(`${WS}/current.json`);
+  assert.deepEqual(b.mailed, {});
+  assert.equal(b.leadersMailed, undefined);
+});
+
+test("team.json: đọc chuẩn hoá, lưu kèm người sửa", async () => {
+  const { desk, sp } = await setup(FIN);
+  assert.deepEqual(await desk.loadTeam(), { headFin: [], leaders: [], managers: {} });
+  await desk.saveTeam({ headFin: [{ upn: "HEAD@x.test", id: "u-head", name: "Head FIN" }], managers: { "AN@x.test": BOSS } });
+  const saved = sp.readJson(`${TOOL}/team.json`);
+  assert.deepEqual(saved.headFin, [HEAD]);
+  assert.deepEqual(Object.keys(saved.managers), ["an@x.test"]);
+  assert.equal(saved.by, "fin@x.test");
+  assert.deepEqual((await desk.loadTeam()).leaders, []);
+});
+
+test("xem trước: người nhận và thư mẫu giống hệt thư gửi thật, không gửi gì", async () => {
+  const { desk, sp } = await setup(FIN, { team: TEAM });
+  const pre = await desk.notifySample("vi", "https://desk.test/");
+  assert.deepEqual(pre.plan.sales.map((s) => s.upn), ["an@x.test", "binh@x.test"]);
+  assert.deepEqual(pre.plan.leaders.to.map((p) => p.upn), ["ceo@x.test", "head@x.test"]);
+  assert.deepEqual(sp.log.filter((x) => ["send", "mail", "ready"].includes(x[0])), []);
+  await desk.notify("vi", "https://desk.test/");
+  const real = mails(sp)[0];
+  assert.equal(pre.sample.subject, real.subject);
+  assert.equal(pre.sample.html, real.body.content);
 });

@@ -1,7 +1,10 @@
-// Trang thử FD-04, không tải MSAL và không gọi SharePoint thật.
+// Trang thử FD-04 → FD-07, không tải MSAL và không gọi SharePoint thật. Mọi tên, số là bịa.
+// ?role=fin|sales · ?tab=run|overview|reasons|people · ?prepared (đủ tên đã nối) · ?published (đã mở cho Sales) · ?noteam (chưa có team.json)
+// ?unpublished (vai Sales khi chưa có tuần nào mở)
 import { start } from "../app/main.js";
 import { SalesDesk } from "../app/sales.js";
 import { CFG, HEADER, TOOL, fakeSharePoint, sample } from "./fixtures.mjs";
+import { demoSheets } from "./demo-credit.mjs";
 
 const args = new URLSearchParams(location.search);
 const all = args.get("role") !== "sales";
@@ -17,6 +20,11 @@ const users = names.map((name, i) => ({
   id: "sales-" + (i + 1), displayName: name, userPrincipalName: "demo" + (i + 1) + "@example.test",
 }));
 const finance = { id: "fin-demo", displayName: "Tài khoản FIN mẫu", userPrincipalName: "finance@example.test" };
+const staff = [
+  { id: "head-demo", displayName: "Trưởng FIN mẫu", userPrincipalName: "headfin@example.test" },
+  { id: "ceo-demo", displayName: "Giám đốc mẫu", userPrincipalName: "ceo@example.test" },
+  { id: "lead-demo", displayName: "Trưởng nhóm Sales mẫu", userPrincipalName: "salesleader@example.test" },
+];
 const user = all ? finance : users[0];
 const idx = (key) => HEADER.indexOf(key);
 const setValue = (row, header, value) => { row[idx(header)] = value; };
@@ -31,7 +39,8 @@ for (let i = 4; i <= 60; i += 1) {
   const overdue = i % 7 === 0 ? 0 : 95000000 - i * 1200000;
   const data = {
     "No.": i, Code: code, "Customer's Name": "Công ty mẫu " + String(i).padStart(2, "0"),
-    Total: overdue + 10000000 + i * 170000, Current: 10000000 + i * 170000, "1 - 30": overdue,
+    Total: overdue + 10000000 + i * 170000, Current: 10000000 + i * 170000,
+    [["1 - 30", "1 - 30", "1 - 30", "31 - 60", "31 - 60", "61 - 90", "1 - 30", "91 - 120", "31 - 60", "120+"][i % 10]]: overdue,
     Salesman: names[(i - 4) % names.length],
     "Reason last week (read only)": i % 3 === 0 ? "Chờ chứng từ" : "",
     "Reason for late payment": i % 4 === 0 ? "Khách đã hẹn lịch thanh toán" : "",
@@ -44,10 +53,14 @@ if (args.has("complete")) {
     if (row[idx("Code")]) setValue(row, "Reason for late payment", "Khách đã hẹn lịch thanh toán");
   }
 }
-demo.addReport(reportId, reportName, rows);
+demo.addReport(reportId, reportName, rows, demoSheets(rows));
 demo.addReport("report-next", "2026_W50_Credit_Report_Demo.xlsx", structuredClone(rows));
 demo.putJson(TOOL + "/so-ghi.json", {});
-demo.putJson(TOOL + "/reports.json", { weeks: { [week]: { id: reportId, name: reportName } } });
+// tuần trước (W48): bớt 6 khách cuối để số khác tuần này, chỉ dùng cho ô chọn tuần ở Tổng quan
+const rowsW48 = structuredClone(rows).slice(0, rows.length > 11 ? -6 : rows.length);
+demo.addReport("report-w48", "2026_W48_Credit_Report_Demo.xlsx", rowsW48, demoSheets(rowsW48, "At 29 Nov 2026 · Period 23/11/2026 - 29/11/2026"));
+demo.putJson(TOOL + "/reports.json", { weeks: { [week]: { id: reportId, name: reportName },
+  "2026-W48": { id: "report-w48", name: "2026_W48_Credit_Report_Demo.xlsx" } } });
 const completeMap = Object.fromEntries(users.map((u) => [u.displayName, { id: u.id, upn: u.userPrincipalName, name: u.displayName }]));
 if (rows.length > 5) completeMap.Admin = { skip: true };
 const savedMap = { ...completeMap };
@@ -59,18 +72,34 @@ demo.putJson(TOOL + "/salesmen.json", { names: savedMap });
 const seededSales = Object.fromEntries(users.map((u) => [u.userPrincipalName, {
   id: u.id, name: u.displayName, salesmen: [u.displayName],
 }]));
-if (!all || args.has("published")) {
+if ((!all && !args.has("unpublished")) || args.has("published")) {
   demo.putJson(currentPath, {
     week, report: { id: reportId, name: reportName }, published: now().toISOString(),
     sales: seededSales, notified: {},
   });
 }
-demo.g.users = async () => users;
+const who = (u) => ({ upn: u.userPrincipalName, id: u.id, name: u.displayName });
+if (!args.has("noteam")) {
+  demo.putJson(TOOL + "/team.json", { headFin: [who(staff[0])], leaders: [who(staff[1])],
+    managers: Object.fromEntries(users.slice(0, 4).map((u) => [u.userPrincipalName, who(staff[2])])) });
+}
+demo.g.users = async () => [...users, ...staff, finance];
 const sendChat = demo.g.sendChat;
+const sendMail = demo.g.sendMail;
 let reject = false;
+let rejectMail = false;
+let noConsent = false;
 demo.g.sendChat = async (chatId, html) => {
   if (reject && chatId.endsWith(":sales-2")) throw new Error("Teams demo 503");
   await sendChat(chatId, html);
+};
+demo.g.sendMail = async (message) => {
+  if (rejectMail && message.toRecipients[0].emailAddress.address === users[2].userPrincipalName) throw new Error("Mail demo 503");
+  await sendMail(message);
+};
+demo.g.ready = async (scopes) => {
+  if (noConsent && scopes.includes("Mail.Send")) throw Object.assign(new Error("AADSTS65001"), { code: "consent_missing", params: { scopes: "Mail.Send" } });
+  return true;
 };
 const pause = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 let forbidWrite = false;
@@ -88,6 +117,11 @@ function workbook(...params) {
       if (args.has("slow")) await pause(600);
       if (failRead) throw Object.assign(new Error("Demo unreadable"), { code: "report_missing", params: { id: reportId } });
       return book.values(...options);
+    },
+    async grid(...options) {
+      await pause(args.has("slow") ? 600 : 60);
+      if (failRead) throw Object.assign(new Error("Demo unreadable"), { code: "report_missing", params: { id: reportId } });
+      return book.grid(...options);
     },
   };
 }
@@ -116,6 +150,11 @@ window.demo = {
   count: (action) => demo.log.filter(([key]) => key === action).length,
   historyLength: () => demo.books.get(reportId).history.length,
   failTeams: (value) => { reject = value; },
+  failMail: (value) => { rejectMail = value; },
+  noMailConsent: (value) => { noConsent = value; },
+  mails: () => demo.log.filter(([key]) => key === "mail").map(([, m]) => m),
+  team: () => demo.readJson(TOOL + "/team.json"),
+  salesmen: () => demo.readJson(TOOL + "/salesmen.json"),
   deny: (value) => { forbidWrite = value; },
   setReason(code, reason) {
     const row = rows.find((r) => r[idx("Code")] === code);
@@ -135,7 +174,7 @@ window.demo = {
 };
 
 await start({
-  initialTab: args.has("run") ? "run" : "reasons",
+  initialTab: args.get("tab") || undefined,
   getAccount: async () => { await pause(250); return { name: user.displayName, username: user.userPrincipalName }; },
   getSales: async () => new SalesDesk(CFG, demo.g, user, { workbook, now }),
   getDesk: () => desk,

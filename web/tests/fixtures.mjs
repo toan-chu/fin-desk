@@ -5,6 +5,13 @@ export const HEADER = ["No.", "Code", "Customer's Name", "Credit Term", "Total",
 const blank = () => new Array(16).fill("");
 const row = (o) => { const r = blank(); for (const [k, v] of Object.entries(o)) r[HEADER.indexOf(k)] = v; return r; };
 
+/** Sheet Summary giả tối thiểu: kỳ báo cáo ở A3, số chính tuần trước / tuần này ở cột B / C, khoá máy đọc ở cột F. */
+export function summarySheet() {
+  const r = (label, last, now, key) => [label, last, now, "", "", key];
+  return [["CÔNG TY GIẢ"], ["Credit summary"], ["At 05 Dec 2026 · Period 29/11/2026 - 05/12/2026"], [],
+    r("Total receivables", 150, 180, "tong_phai_thu"), r("Overdue", 70, 90, "qua_han"), r("Bad debt", 20, 30, "no_xau"), r("Collected", 5, 12, "da_thu")];
+}
+
 /** Bảng giả: 4 dòng tiêu đề, dòng 5 là tiêu đề cột, 3 khách + 2 dòng job con. */
 export function sample() {
   return [
@@ -68,6 +75,8 @@ export function fakeSharePoint({ canReadMaster = true } = {}) {
     users: async () => [],
     createChat: async (a, b) => ({ id: `chat:${a}:${b}` }),
     sendChat: async (chatId, html) => { log.push(["send", chatId, html]); },
+    ready: async (scopes) => { log.push(["ready", scopes.join(" ")]); return true; },
+    sendMail: async (message) => { log.push(["mail", structuredClone(message)]); },
   };
 
   const workbook = (_g, _d, id) => {
@@ -76,6 +85,7 @@ export function fakeSharePoint({ canReadMaster = true } = {}) {
       open: async () => { b.sessions += 1; },
       close: async () => {},
       values: async () => ({ firstRow: 1, values: structuredClone(b.values) }),
+      grid: async (name) => structuredClone(name === "Receivables" ? b.values : b.sheets?.[name] ?? null),
       async write(_sheet, address, values) {
         const m = /^([A-Z]+)(\d+)$/.exec(address);
         const ci = [...m[1]].reduce((s, c) => s * 26 + c.charCodeAt(0) - 64, 0) - 1;
@@ -90,9 +100,9 @@ export function fakeSharePoint({ canReadMaster = true } = {}) {
     g, log, workbook, books, perms, opt,
     putJson(path, obj) { const it = byPath.get(path) || add(path, { file: {} }); json.set(it.id, structuredClone(obj)); return it; },
     readJson: (path) => structuredClone(json.get(byPath.get(path)?.id)),
-    addReport(id, name, values) {
+    addReport(id, name, values, sheets = {}) {
       add(`${WS}/${name}`, { id, file: {} });
-      books.set(id, { values, writes: [], history: [], sessions: 0 });
+      books.set(id, { values, sheets, writes: [], history: [], sessions: 0 });
     },
   };
 }

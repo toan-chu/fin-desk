@@ -3,6 +3,15 @@
 import { HISTORY } from "./receivables.js";
 
 const q = (name) => `'${encodeURIComponent(String(name).replace(/'/g, "''"))}'`;
+const colIndex = (letters) => [...letters].reduce((s, c) => s * 26 + c.charCodeAt(0) - 64, 0) - 1;
+
+/** Vùng Graph trả về (address "Sheet!C3:F9") căn lại từ ô A1: thêm dòng, cột trống phía trước. */
+export function alignA1(address, values) {
+  const m = /!\$?([A-Z]+)\$?(\d+)/.exec(address || "");
+  const top = m ? Number(m[2]) - 1 : 0, left = m ? colIndex(m[1]) : 0;
+  const pad = new Array(left).fill("");
+  return [...Array.from({ length: top }, () => []), ...(values || []).map((r) => (left ? [...pad, ...r] : r))];
+}
 
 /** g: đối tượng từ createGraph (dùng g.req). */
 export function createWorkbook(g, driveId, itemId) {
@@ -26,6 +35,16 @@ export function createWorkbook(g, driveId, itemId) {
       const r = await g.req("GET", `${sheet(name)}/usedRange(valuesOnly=true)?$select=address,values`, undefined, opt());
       const m = /!\$?[A-Z]+\$?(\d+)/.exec(r.address || "");
       return { firstRow: m ? Number(m[1]) : 1, values: r.values || [] };
+    },
+    /** Toàn bộ sheet căn từ ô A1 (chỉ đọc, Excel tự tính công thức); không có sheet đó thì null. */
+    async grid(name) {
+      try {
+        const r = await g.req("GET", `${sheet(name)}/usedRange(valuesOnly=true)?$select=address,values`, undefined, opt());
+        return alignA1(r.address, r.values);
+      } catch (e) {
+        if (e.status === 404) return null;
+        throw e;
+      }
     },
     async read(name, address) {
       return (await g.req("GET", `${sheet(name)}/range(address=${q(address)})?$select=values`, undefined, opt())).values;

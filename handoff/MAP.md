@@ -8,13 +8,15 @@ Kiến trúc hiện tại. Cập nhật trước khi đổi kiến trúc trong c
 fin-desk/
 ├─ AGENTS.md · README.md · LICENSE · .gitignore
 ├─ web/                     trang tĩnh chạy trên GitHub Pages (đăng nhập Microsoft, đọc/ghi SharePoint qua Graph)
-│  ├─ index.html            khung Fin Desk, đăng nhập và hai tab công nợ tuần
+│  ├─ index.html            khung Fin Desk, đăng nhập và các tab: Chạy tuần, Tổng quan, Lý do Sales, Phân quyền
 │  ├─ config.js             client ID, tenant ID, site SharePoint, đường dẫn và tên các thư mục
 │  ├─ app/                  mã của trang: giao diện vi/en (main.js), đăng nhập MSAL (auth.js), gọi Graph (graph.js),
 │  │                        điều phối một lần chạy (debtor.js), Python chạy trong Web Worker (worker.js),
-│  │                        giao diện Control Tower (desk.css, reasons-view.js, release-view.js)
+│  │                        giao diện Control Tower (desk.css, reasons-view.js, release-view.js),
+│  │                        dashboard (credit-model.js tính số, credit-labels.js chữ vi/en, charts.js vẽ, overview-view.js, sales-overview-view.js),
+│  │                        phân quyền (people.js, people-view.js, account-picker.js), thư Outlook (mail.js)
 │  ├─ tests/                phép thử Node và trang thử hai vai với SharePoint giả
-│  ├─ debtor/               dashboard cũ, chia sẻ fonts.css và các tệp font với Fin Desk
+│  ├─ debtor/               dashboard cũ (thay bằng tab Tổng quan từ FD-06), chia sẻ fonts.css và các tệp font với Fin Desk
 │  └─ incentive/            giao diện incentive cũ để dùng lại sau (tạm hoãn)
 ├─ modules/
 │  ├─ debtor/               từ repo weekly-debtor (commit d1c8004), đã bỏ phần cài đặt trên Windows
@@ -51,6 +53,7 @@ Finance/ManagementAccounting/
 │        ├─ client-aliases/                file ghép khách SMS ↔ MISA
 │        ├─ job-references/                tham chiếu job nợ cũ + <yyyy>-W<ww>.json (trạng thái sau mỗi tuần)
 │        └─ _tool/                         so-ghi.json (sổ ghi), reports.json (ID báo cáo từng tuần), salesmen.json (tên Sales ↔ tài khoản),
+│                                          team.json (Head FIN, quản lý của từng Sales, người nhận thư tổng hợp; FD-05),
 │                                          runs/ (một bản ghi mỗi lần chạy), luu-tru/ (bản sao trước khi tool sửa file)
 └─ IncentiveCalculation/                   incentive (tạm hoãn)
 ```
@@ -73,10 +76,12 @@ Tuần sau: động cơ đọc báo cáo tuần trước (lý do Sales, phần F
 ## Xem và sửa lý do (FD-03, đặc tả: `docs/SPEC-sales-ly-do-tren-web.md`)
 
 ```
-FIN (tab Sales) ─► nối tên Salesman ↔ tài khoản (master/_tool/salesmen.json)
+FIN (tab Phân quyền) ─► nối tên Salesman ↔ tài khoản (salesmen.json), Head FIN, quản lý, người nhận thư tổng hợp (team.json)
+FIN (tab Lý do Sales)
    ├─ "Mở cho Sales ghi lý do": cấp quyền sửa file tuần mới cho Sales có tên, thu quyền ở file tuần trước,
    │                            ghi debtor/current.json (tuần đang mở, ID báo cáo, Sales nào ↔ tên nào)
-   └─ "Gửi thông báo": tin Teams 1-1 từ tài khoản người bấm tới từng Sales
+   └─ "Gửi thông báo" (FD-05): từ tài khoản người bấm, mỗi Sales một tin Teams 1-1 + một thư Outlook
+                               (CC quản lý của Sales đó + Head FIN); một thư tổng hợp cho người nhận thư tổng hợp
 Sales mở web ─► debtor/current.json ─► báo cáo theo ID ─► chỉ dòng khách có tên mình
    └─ Lưu lý do: Graph Excel API ghi một ô "Reason for late payment" + thêm dòng vào bảng ReasonHistory (sheet Reason History)
 CEO, FIN, user ─► thấy và sửa mọi dòng của tuần đang mở; tuần trước khoá
@@ -84,11 +89,22 @@ Chạy lại tuần ─► pipeline.py chép sheet Reason History từ báo cáo
 ```
 
 Mã web của phần này: `web/app/receivables.js` (đọc sheet Receivables, lọc theo Sales, soạn tin; không gọi mạng),
-`web/app/workbook.js` (Graph Excel API), `web/app/sales.js` (phát hành, quyền, Teams, lưu lý do); phép thử Node ở `web/tests/`.
+`web/app/workbook.js` (Graph Excel API), `web/app/sales.js` (phát hành, quyền, Teams, thư Outlook, lưu lý do),
+`web/app/people.js` (gợi ý nối tên, ai nhận và ai được CC); phép thử Node ở `web/tests/`, phép thử trình duyệt `web/tests/desk_browser.py`.
+
+## Tổng quan (dashboard, FD-06 và FD-07; đặc tả: `docs/SPEC-dashboard-va-thong-bao.md`)
+
+```
+Người thấy hết ─► chọn tuần (reports.json) ─► đọc 9 sheet của báo cáo qua Graph Excel API (song song, chỉ đọc)
+Sales          ─► tuần đang mở (current.json) ─► cùng cách đọc, chỉ khách có tên mình
+   ▼ credit-model.js: đọc Summary, Receivables, AR Risk, Đánh giá, Tham số, Contracts, Invoices, Payable, Cash Flow;
+   │                  tính lại nhóm rủi ro N0–N4 và mức màu theo lý do mới nhất (cùng luật dashboard cũ)
+   ▼ overview-view.js (5 mục cho người thấy hết) · sales-overview-view.js (ô số, nợ lâu nhất, sắp đến hạn cho Sales)
+```
 
 ## Danh tính và quyền
 
-- App Entra `fin-desk`: Single tenant, nền tảng SPA, quyền Delegated (`Sites.ReadWrite.All`, `User.Read.All`; FD-03 thêm `Chat.Create`, `ChatMessage.Send`). Web chạy bằng quyền của chính người đang đăng nhập.
+- App Entra `fin-desk`: Single tenant, nền tảng SPA, quyền Delegated (`Sites.ReadWrite.All`, `User.Read.All`; FD-03 thêm `Chat.Create`, `ChatMessage.Send`; FD-05 thêm `Mail.Send`). Web chạy bằng quyền của chính người đang đăng nhập.
 - Quyền SharePoint chia theo file, không theo dòng. Lọc theo người trên web là để tiện đọc, không phải chặn xem.
 - `raw/` và `master/`: FIN, CEO, user. Sales đọc `debtor/current.json` và được cấp quyền sửa riêng file báo cáo tuần đang mở (FD-03); tuần trước bị thu quyền.
 - Không có máy chủ, không có quyền dạng application, không có bí mật nào được lưu, không dùng Power Automate.

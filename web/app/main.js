@@ -1,20 +1,24 @@
-// Fin Desk: khung trang, ngôn ngữ và tab Chạy tuần.
-// Người thấy hết (đọc được master/) có cả hai tab; Sales chỉ có tab Lý do Sales.
+// Fin Desk: khung trang, ngôn ngữ, các tab và tab Chạy tuần.
+// Người thấy hết (đọc được master/): Chạy tuần | Tổng quan | Lý do Sales | Phân quyền, mở đầu ở Chạy tuần.
+// Sales: Tổng quan | Lý do trễ hạn, mở đầu ở Tổng quan. Tab không nhớ theo lần trước.
 // Chữ của nền tảng có hai bản vi/en; tên file và nhật ký động cơ là nội dung, giữ nguyên.
 import { initAuth, login, logout, getToken, currentAccount } from "./auth.js";
 import { DebtorDesk } from "./debtor.js";
 import { createGraph } from "./graph.js";
 import { SalesDesk } from "./sales.js";
 import { createReasonsView } from "./reasons-view.js";
+import { createOverviewView } from "./overview-view.js";
+import { createSalesOverviewView } from "./sales-overview-view.js";
+import { createPeopleView } from "./people-view.js";
 import { loader, setSegment } from "./view-controls.js";
 
 const T = {
   vi: {
-    tabRun: "Chạy tuần", tabReasons: "Lý do Sales", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
+    tabRun: "Chạy tuần", tabOverview: "Tổng quan", tabReasons: "Lý do Sales", tabReasonsSales: "Lý do trễ hạn", tabPeople: "Phân quyền", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
     language: "Ngôn ngữ", tabs: "Công nợ tuần", fullRole: "Toàn bộ", salesRole: "Sales",
     signinHint: "Đăng nhập bằng tài khoản Microsoft của công ty để xem báo cáo công nợ tuần.",
     loadingSession: "Đang kiểm tra đăng nhập…", loadingDesk: "Đang đọc quyền và tuần đã mở…", loadingFiles: "Đang đọc thư mục SharePoint…",
-    runTabHint: "Chạy xong, sang Lý do Sales để mở báo cáo tuần và gửi tin Teams.",
+    runTabHint: "Chạy xong, sang Lý do Sales để mở báo cáo tuần cho Sales và gửi tin Teams kèm thư.",
     folder: "Thư mục debtor/ trên SharePoint", open: "Mở trên SharePoint", refresh: "Tải lại", empty: "Gốc debtor/ đang trống.",
     name: "Tên file", size: "Dung lượng", modified: "Sửa lúc",
     runTitle: "Chạy", run: "Chạy tuần mới", rerun: "Chạy lại tuần", noWeek: "Chưa có tuần nào trong raw/",
@@ -40,15 +44,16 @@ const T = {
       folder_missing: "Không thấy thư mục {path} trong debtor/.", other: "{detail}",
       report_missing: "Không mở được báo cáo tuần (ID {id}): file đã bị xoá hoặc tài khoản này không có quyền.",
       receivables_header: "Báo cáo tuần không có sheet Receivables đúng mẫu (thiếu cột Reason for late payment).",
+      credit_layout: "Báo cáo tuần không có sheet {sheet} đúng mẫu.",
       consent_missing: "App fin-desk chưa được cấp quyền {scopes}. IT cần thêm quyền đó cho app và bấm Grant admin consent.",
     },
   },
   en: {
-    tabRun: "Run week", tabReasons: "Sales reasons", signin: "Sign in with Microsoft", signout: "Sign out",
+    tabRun: "Run week", tabOverview: "Overview", tabReasons: "Sales reasons", tabReasonsSales: "Late-payment reasons", tabPeople: "Access", signin: "Sign in with Microsoft", signout: "Sign out",
     language: "Language", tabs: "Weekly receivables", fullRole: "Full access", salesRole: "Sales",
     signinHint: "Sign in with your company Microsoft account to view the weekly receivables report.",
     loadingSession: "Checking your sign-in…", loadingDesk: "Reading access and the open week…", loadingFiles: "Reading the SharePoint folder…",
-    runTabHint: "After running the week, go to Sales reasons to open the report and send Teams messages.",
+    runTabHint: "After running the week, go to Sales reasons to open the report for Sales and send Teams messages and emails.",
     folder: "debtor/ folder on SharePoint", open: "Open in SharePoint", refresh: "Refresh", empty: "The debtor/ folder is empty.",
     name: "File name", size: "Size", modified: "Modified",
     runTitle: "Run", run: "Run new week", rerun: "Re-run week", noWeek: "No weeks in raw/ yet",
@@ -74,6 +79,7 @@ const T = {
       folder_missing: "Folder {path} not found in debtor/.", other: "{detail}",
       report_missing: "Cannot open the weekly report (ID {id}): it was deleted or this account has no access.",
       receivables_header: "The weekly report has no Receivables sheet in the expected layout (no Reason for late payment column).",
+      credit_layout: "The weekly report has no {sheet} sheet in the expected layout.",
       consent_missing: "The fin-desk app has not been granted {scopes}. IT needs to add it to the app and press Grant admin consent.",
     },
   },
@@ -85,7 +91,11 @@ let lang = localStorage.getItem("fin-desk-lang") === "en" ? "en" : "vi";
 let desk = null;
 let sales = null;
 let view = null;
-let tab = localStorage.getItem("fin-desk-tab") === "reasons" ? "reasons" : "run";
+let overview = null;
+let people = null;
+let tab = null;   // null: theo vai trò (Chạy tuần cho người thấy hết, Tổng quan cho Sales)
+const TABS = { all: ["run", "overview", "reasons", "people"], sales: ["overview", "reasons"] };
+const loadedTabs = new Set();
 let state = { listing: null, steps: {}, outcome: null, busy: false, error: null };
 let fatal = null;
 
@@ -109,6 +119,7 @@ function renderStatic() {
   $("#tabs").setAttribute("aria-label", t("tabs"));
   $("#week").setAttribute("aria-label", t("rerun"));
   $("#role").textContent = t(sales?.role === "all" ? "fullRole" : "salesRole");
+  $('[data-tab="reasons"]').textContent = t(sales && sales.role !== "all" ? "tabReasonsSales" : "tabReasons");
   setSegment($("#lang"), "lang", lang);
   renderFatal();
 }
@@ -165,15 +176,31 @@ function renderRun() {
 }
 
 function renderTabs() {
-  const all = sales?.role === "all";
-  $("#tabs").hidden = !all;
-  if (!all) tab = "reasons";
-  $("#pane-run").hidden = tab !== "run";
-  $("#pane-reasons").hidden = tab !== "reasons";
-  setSegment($("#tabs"), "tab", tab);
+  const role = sales?.role === "all" ? "all" : "sales";
+  const list = TABS[role];
+  if (!list.includes(tab)) tab = list[0];
+  const nav = $("#tabs");
+  nav.hidden = !sales;
+  nav.querySelectorAll("[data-tab]").forEach((b) => { b.hidden = !list.includes(b.dataset.tab); });
+  nav.style.setProperty("--count", list.length);
+  for (const k of ["run", "overview", "reasons", "people"]) $("#pane-" + k).hidden = tab !== k;
+  // glider theo thứ tự nút đang hiện
+  nav.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
+  nav.style.setProperty("--selected", list.indexOf(tab));
+  if (sales && !loadedTabs.has(tab)) {
+    loadedTabs.add(tab);
+    if (tab === "overview") overview?.load().catch(showFatal);
+    if (tab === "people") people?.load().catch(showFatal);
+  }
 }
 
-function render() { renderStatic(); renderTabs(); renderListing(); renderRun(); view?.render(); }
+function showTab(next) {
+  tab = next;
+  renderTabs();
+  $("#tabs").scrollIntoView?.({ block: "nearest" });
+}
+
+function render() { renderStatic(); renderTabs(); renderListing(); renderRun(); view?.render(); overview?.render(); people?.render(); }
 
 async function refresh() {
   state.listing = await desk.list();
@@ -201,7 +228,10 @@ async function go(rerunWeek) {
     state.busy = false;
     try { state.listing = await desk.list(); } catch { /* giữ danh sách cũ */ }
     render();
-    if (state.outcome?.status === "ok") view?.refreshRelease().catch(showFatal);
+    if (state.outcome?.status === "ok") {
+      view?.refreshRelease().catch(showFatal);
+      for (const k of ["overview", "people"]) loadedTabs.delete(k);   // tuần mới: đọc lại khi mở tab
+    }
   }
 }
 
@@ -236,9 +266,7 @@ export async function start({
   $("#tabs").onclick = (e) => {
     const b = e.target.closest("[data-tab]");
     if (!b) return;
-    tab = b.dataset.tab;
-    localStorage.setItem("fin-desk-tab", tab);
-    renderTabs();
+    showTab(b.dataset.tab);
   };
   try {
     sales = await getSales();
@@ -250,7 +278,17 @@ export async function start({
         fatal = null;
         renderFatal();
       },
+      onOpenPeople: () => showTab("people"),
     });
+    overview = sales.role === "all"
+      ? createOverviewView($("#pane-overview"), sales, { getLang: () => lang })
+      : createSalesOverviewView($("#pane-overview"), sales, { getLang: () => lang, onOpenReasons: () => showTab("reasons") });
+    if (sales.role === "all") {
+      people = createPeopleView($("#pane-people"), sales, {
+        getLang: () => lang,
+        onSaved: () => view?.refreshRelease().catch(showFatal),
+      });
+    }
     render();
     $("#page-loader").hidden = true;
     $("#desk").hidden = false;

@@ -47,7 +47,7 @@ const weekNumber = (week) => week.split("-").at(-1);
 const needsReason = (row) => row.overdue > 0 && !row.reason.trim();
 const keyOf = (row) => JSON.stringify([row.code, row.row]);
 
-export function createReasonsView(root, sales, { getLang, pageUrl, onError, onReady }) {
+export function createReasonsView(root, sales, { getLang, pageUrl, onError, onReady, onOpenPeople }) {
   const all = sales.role === "all";
   const locale = () => getLang() === "vi" ? "vi-VN" : "en-GB";
   const money = (n) => Math.round(n).toLocaleString(locale());
@@ -91,7 +91,7 @@ export function createReasonsView(root, sales, { getLang, pageUrl, onError, onRe
   const tbody = $("tbody");
   const release = all ? createReleaseView($("#rs-pub"), sales, {
     getLang, pageUrl, reloadReport: () => loadReport(), canPublish: () => !loading && ![...rows.values()].some((x) => x.saving),
-    onBusyChange: () => { for (const entry of rows.values()) paintRow(entry); },
+    onBusyChange: () => { for (const entry of rows.values()) paintRow(entry); }, onOpenPeople,
   }) : null;
 
   function makeRow(data) {

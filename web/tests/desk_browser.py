@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -13,6 +14,7 @@ MEASURE = """() => {
   const table = document.querySelector('.reasons-scroll');
   let top = 0;
   for (let el = table; el; el = el.offsetParent) top += el.offsetTop;
+  const body = [...document.querySelectorAll('.ov-body')].find((el) => el.getClientRects().length);
   const visible = (el) => el.getClientRects().length && getComputedStyle(el).display !== 'none';
   const clipped = [...document.querySelectorAll(
     'button, .button, .chip, select, .sales-select summary, .map-options [role=option], .map-combo input, input[type=search]'
@@ -31,6 +33,8 @@ MEASURE = """() => {
   return { width: [document.documentElement.scrollWidth, innerWidth],
     table: [top, table.offsetHeight, innerHeight],
     tableWidth: [table.scrollWidth, table.clientWidth],
+    page: [document.documentElement.scrollHeight, innerHeight],
+    board: body ? [body.scrollHeight, body.clientHeight] : null,
     fonts: [document.fonts.check('600 14px Montserrat'), document.fonts.check('700 18px Quicksand')],
     clipped };
 }"""
@@ -62,8 +66,140 @@ def check(page, label, desktop=False):
     print(f"{label} {json.dumps(result, ensure_ascii=False)}")
 
 
-def shot(page, suffix):
-    page.screenshot(path=SHOTS / f"20261209_FD-04_{suffix}.png", animations="disabled")
+def shot(page, ticket, suffix):
+    page.screenshot(path=SHOTS / f"20261209_{ticket}_{suffix}.png", animations="disabled")
+
+
+def tab(page, name):
+    page.locator(f'[data-tab="{name}"]').click()
+    expect(page.locator(f'[data-tab="{name}"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(f"#pane-{name}")).to_be_visible()
+
+
+def fits(page, label):
+    """Bảng điều khiển nằm gọn một màn hình: trang không cuộn, khung nội dung không tràn."""
+    result = page.evaluate(MEASURE)
+    assert result["page"][0] <= result["page"][1] + 1, (label, result)
+    assert result["board"] and result["board"][0] <= result["board"][1] + 1, (label, result)
+    print(f"{label} fits {result['board']}")
+
+
+def access(page, lang, width):
+    """Tab Phân quyền: gợi ý tên, bỏ qua tên không phải Sales, chọn quản lý, lưu một lần."""
+    tab(page, "people")
+    minh = page.locator('.people-table tr[data-name="Minh Cao"]')
+    expect(minh.locator("input[data-kind=sales]")).to_have_class(re.compile("suggested"))
+    expect(minh.locator("input[data-kind=sales]")).to_have_value("Minh Cao")
+    admin = page.locator('.people-table tr[data-name="Admin"] input[data-kind=sales]')
+    expect(admin).to_have_class(re.compile("need-link"))
+    admin.click()
+    expect(page.get_by_role("option").first).to_contain_text("Bỏ qua" if lang == "vi" else "Skip")
+    check(page, f"Picker {lang} {width}")
+    admin.press("ArrowDown")
+    admin.press("Enter")
+    expect(admin).to_have_value("Bỏ qua (không phải Sales)" if lang == "vi" else "Skip (not Sales)")
+    manager = page.locator('.people-table tr[data-name="Em Phan"] input[data-kind=manager]')
+    manager.fill("salesleader")
+    # khung bảng cuộn khi đang gõ: danh sách gợi ý phải bám theo ô, không đóng và không xoá chữ đã gõ
+    page.locator(".people-names .table-wrap").evaluate("(el) => el.dispatchEvent(new Event('scroll'))")
+    expect(manager).to_have_attribute("aria-expanded", "true")
+    expect(manager).to_have_value("salesleader")
+    manager.press("ArrowDown")
+    manager.press("Enter")
+    expect(manager).to_have_value("Trưởng nhóm Sales mẫu")
+    check(page, f"Access {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-05", "01_phan-quyen-vi")
+    page.locator('#pane-people [data-act="save"]').click()
+    expect(page.locator(".people-status")).to_contain_text("Đã lưu" if lang == "vi" else "saved")
+    saved = page.evaluate("({ s: demo.salesmen(), t: demo.team() })")
+    assert saved["s"]["names"]["Admin"] == {"skip": True}, saved["s"]["names"]["Admin"]
+    assert saved["s"]["names"]["Minh Cao"]["upn"] == "demo10@example.test"
+    assert saved["t"]["managers"]["demo5@example.test"]["upn"] == "salesleader@example.test"
+    expect(page.locator(".people-names .chip.good")).to_contain_text("11/11")
+
+
+def notify(page, lang, width):
+    """Bước gửi: xem trước không gửi gì; thiếu quyền thư thì không gửi gì; lỗi một thư vẫn gửi phần còn lại; gửi lại phải xác nhận."""
+    step = page.locator('[data-step="notify"]')
+    control(page, "preview").click()
+    preview = page.locator("#notify-preview")
+    expect(preview).to_be_visible()
+    expect(preview).to_contain_text("Trưởng FIN mẫu")
+    expect(preview).to_contain_text("Giám đốc mẫu")
+    expect(preview.locator(".np-sample")).to_contain_text("2026-W49")
+    assert page.evaluate("[demo.count('send'), demo.mails().length]") == [0, 0]
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-05", "02_xem-truoc-thu")
+    page.evaluate("demo.noMailConsent(true)")
+    control(page, "notify").click()
+    expect(step).to_contain_text("Mail.Send")
+    assert page.evaluate("[demo.count('send'), demo.mails().length]") == [0, 0]
+    page.evaluate("demo.noMailConsent(false); demo.failMail(true)")
+    control(page, "notify").click()
+    expect(step).to_contain_text("Teams 10/10 · " + ("Thư" if lang == "vi" else "Email") + " 9/10")
+    expect(step).to_contain_text("demo 503")
+    assert page.evaluate("[demo.count('send'), demo.mails().length]") == [10, 10]
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-05", "03_gui-thieu-mot-thu")
+    control(page, "notify").click()
+    expect(control(page, "confirm")).to_be_visible()
+    control(page, "cancel").click()
+    assert page.evaluate("[demo.count('send'), demo.mails().length]") == [10, 10]
+    page.evaluate("demo.failMail(false)")
+    control(page, "notify").click()
+    control(page, "confirm").click()
+    expect(step).to_contain_text("Teams 10/10 · " + ("Thư" if lang == "vi" else "Email") + " 10/10")
+    mails = page.evaluate("demo.mails()")
+    assert len(mails) == 21, len(mails)
+    to = lambda m, key: [r["emailAddress"]["address"] for r in m[key]]
+    first = next(m for m in mails if to(m, "toRecipients") == ["demo1@example.test"])
+    assert to(first, "ccRecipients") == ["salesleader@example.test", "headfin@example.test"], first
+    leaders = mails[-1]
+    assert (to(leaders, "toRecipients"), to(leaders, "ccRecipients")) == (["ceo@example.test"], ["headfin@example.test"]), leaders
+    assert all("finance@example.test" not in to(m, "toRecipients") + to(m, "ccRecipients") for m in mails)
+
+
+def board(page, lang, width):
+    """Tổng quan cho CEO, FIN: năm mục, bấm khách mở chi tiết tại chỗ, nằm gọn một màn hình ở máy tính."""
+    tab(page, "overview")
+    expect(page.locator(".ov-tiles .tile")).to_have_count(4)
+    expect(page.locator(".line-chart svg")).to_be_visible()
+    if width > 760:
+        fits(page, f"Overview {lang} {width}")
+    check(page, f"Overview {lang} {width}")
+    if (width, lang) in ((1280, "vi"), (1440, "en")):
+        shot(page, "FD-06", "01_tong-quan-vi" if lang == "vi" else "02_tong-quan-en")
+    total = page.locator(".ov-tiles .tile-value").first
+    now = total.inner_text()
+    expect(page.locator(".ov-period")).to_contain_text("30/11")
+    page.locator(".ov-week select").select_option(label="2026-W48")
+    expect(page.locator(".ov-period")).to_contain_text("23/11")
+    expect(total).not_to_have_text(now)
+    page.locator(".ov-week select").select_option(label="2026-W49")
+    expect(total).to_have_text(now)
+    small = page.evaluate("""() => [...document.querySelectorAll('#pane-overview *')]
+      .filter((el) => el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+        && el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize) < 11)
+      .map((el) => el.textContent.trim().slice(0, 30))""")
+    assert not small, (f"text under 11px {lang} {width}", small)
+    page.locator('[data-section="sales"]').click()
+    page.locator('.ov-body[data-view="sales"] .ov-row').filter(has_text="Chi Le").click()
+    expect(page.locator('[data-section="customers"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".ov-count")).not_to_contain_text("60/60")
+    expect(page.locator(".ov-row").first).to_contain_text("Chi Le")
+    page.locator(".ov-customers [data-action=clear]").click()
+    expect(page.locator(".ov-row")).to_have_count(60)
+    page.locator(".ov-row").filter(has_text="C004").click()
+    expect(page.locator(".ov-detail")).to_be_visible()
+    expect(page.locator(".ov-detail .signals li")).to_have_count(7)
+    check(page, f"Customers {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-06", "03_chi-tiet-khach-vi")
+    for section in ("sales", "risk", "cash", "overview"):
+        page.locator(f'[data-section="{section}"]').click()
+        expect(page.locator(f'.ov-body[data-view="{section}"]')).to_be_visible()
+        check(page, f"{section} {lang} {width}")
 
 
 def open_demo(page, query):
@@ -79,23 +215,17 @@ def open_demo(page, query):
 def finance(page, lang, width):
     open_demo(page, "role=fin")
     language(page, lang)
+    expect(page.locator('[data-tab="run"]')).to_have_attribute("aria-pressed", "true")
+    tab(page, "reasons")
     publish_button = control(page, "publish")
     expect(publish_button).to_be_disabled()
     expect(control(page, "notify")).to_be_disabled()
+    expect(page.locator('[data-step="map"]')).to_contain_text("9/11")
     assert not page.evaluate("demo.count('invite')")
-    admin = page.locator('[data-name="Admin"] input')
-    admin.click()
-    check(page, f"Dropdown FIN {lang} {width}")
-    admin.press("ArrowDown")
-    admin.press("Enter")
-    last = page.locator('[data-name="Minh Cao"] input')
-    last.fill("minh")
-    expect(page.get_by_role("option").filter(has_text="Minh Cao")).to_be_visible()
-    page.get_by_role("option").filter(has_text="Minh Cao").click()
-    expect(publish_button).to_be_disabled()
-    control(page, "save-map").click()
+    access(page, lang, width)
+    tab(page, "reasons")
+    expect(page.locator('[data-step="map"]')).to_have_attribute("data-state", "done")
     expect(publish_button).to_be_enabled()
-    expect(page.locator("#map-panel")).to_be_hidden()
     publish_button.click()
     first = row(page, "C001")
     expect(first).to_be_visible()
@@ -103,19 +233,7 @@ def finance(page, lang, width):
     assert page.evaluate("demo.count('invite')") == 1
     expect(page.locator(".reasons tbody tr").first).to_contain_text("C001")
 
-    page.evaluate("demo.failTeams(true)")
-    control(page, "notify").click()
-    expect(page.locator('[data-step="notify"]')).to_contain_text("9/10")
-    expect(page.locator('[data-step="notify"]')).to_contain_text("Binh Tran · Teams demo 503")
-    control(page, "notify").click()
-    expect(control(page, "confirm")).to_be_visible()
-    control(page, "cancel").click()
-    assert page.evaluate("demo.count('send')") == 9
-    page.evaluate("demo.failTeams(false)")
-    control(page, "notify").click()
-    control(page, "confirm").click()
-    expect(page.locator('[data-step="notify"]')).to_contain_text("10/10")
-    assert page.evaluate("demo.count('send')") == 19
+    notify(page, lang, width)
     person = page.locator('[data-sales="An Nguyen"]')
     if width >= 1100:
         person.click()
@@ -135,14 +253,10 @@ def finance(page, lang, width):
     expect(row(page, "C005")).to_be_visible()
     search.fill("zzzzzz")
     expect(page.locator(".reason-empty button")).to_be_visible()
-    if width == 1280:
-        shot(page, "07_fin-vi-loc-rong" if lang == "vi" else "09_fin-en-loc-rong")
     page.locator(".reason-empty button").click()
     expect(page.locator(".filter-count")).to_have_text("60/60")
     page.locator('[data-reason="need"]').click()
     check(page, f"FIN {lang} {width}", desktop=width > 760)
-    if (width, lang) in ((1280, "vi"), (1440, "en")):
-        shot(page, "01_fin-vi" if lang == "vi" else "02_fin-en")
     shell = page.locator(".reasons-scroll")
     if width > 760:
         shell.evaluate("(el) => el.scrollTop = 1000")
@@ -150,7 +264,9 @@ def finance(page, lang, width):
         assert page.evaluate("Math.abs(document.querySelector('.reasons th').getBoundingClientRect().top - document.querySelector('.reasons-scroll').getBoundingClientRect().top) < 2")
         shell.evaluate("(el) => el.scrollTop = 0")
 
-    page.locator('[data-tab="run"]').click()
+    board(page, lang, width)
+
+    tab(page, "run")
     expect(page.locator(".run-card")).to_have_count(4)
     expect(page.locator("#pane-run button.next")).to_have_count(1)
     page.locator("#run").click()
@@ -159,8 +275,7 @@ def finance(page, lang, width):
     page.locator("#rerun").click()
     expect(page.locator("#outcome")).to_contain_text("2026_W49_Credit_Report_Demo.xlsx")
     if lang == "vi" and width == 1280:
-        shot(page, "08_chay-tuan-vi")
-        page.locator('[data-tab="reasons"]').click()
+        tab(page, "reasons")
         page.locator("table.reasons").evaluate("(el) => el.style.width = '1400px'")
         broken_table = page.evaluate(MEASURE)["tableWidth"]
         assert broken_table[0] > broken_table[1], broken_table
@@ -177,7 +292,18 @@ def finance(page, lang, width):
 def sales(page, lang, width):
     open_demo(page, "role=sales")
     language(page, lang)
-    expect(page.locator("#tabs")).to_be_hidden()
+    expect(page.locator("#tabs [data-tab]:visible")).to_have_count(2)
+    expect(page.locator('[data-tab="overview"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".so-body .tile")).to_have_count(4)
+    expect(page.locator(".so-body")).not_to_contain_text("C003")
+    expect(page.locator(".so-body")).to_contain_text("C034")
+    if width > 760:
+        fits(page, f"Sales overview {lang} {width}")
+    check(page, f"Sales overview {lang} {width}")
+    if (width, lang) in ((375, "vi"), (1280, "en")):
+        shot(page, "FD-07", "01_sales-vi" if lang == "vi" else "02_sales-en")
+    page.locator('.so-body [data-action="reasons"]').click()
+    expect(page.locator('[data-tab="reasons"]')).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#rs-pub")).to_be_hidden()
     expect(page.locator(".reason-progress")).to_be_visible()
     a = row(page, "C001")
@@ -188,7 +314,6 @@ def sales(page, lang, width):
     check(page, f"Sales {lang} {width}", desktop=width > 760)
     if width == 375:
         assert a.locator("textarea").evaluate("(el) => getComputedStyle(el).fontSize") == "16px"
-        shot(page, "03_sales-vi" if lang == "vi" else "04_sales-en")
     a.locator("textarea").fill("Bản nháp khách A")
     b.locator("textarea").fill("Lý do khách B")
     original = b.element_handle()
@@ -213,9 +338,6 @@ def sales(page, lang, width):
     expect(a.locator(".inline-feedback")).to_contain_text("Đã lưu từ nơi khác")
     expect(a.locator("textarea")).to_have_value("Bản nháp khách A")
     assert page.evaluate("demo.historyLength()") == 1
-    if width == 375:
-        a.scroll_into_view_if_needed()
-        shot(page, "05_sales-vi-xung-dot" if lang == "vi" else "10_sales-en-xung-dot")
     a.locator("button").click()
     expect(a.locator(".chip.good")).to_be_visible()
     assert page.evaluate("demo.historyLength()") == 2
@@ -230,9 +352,6 @@ def sales(page, lang, width):
     expect(a.locator("textarea")).to_have_attribute("readonly", "")
     expect(b.locator("textarea")).to_have_attribute("readonly", "")
     expect(a.locator("textarea")).to_have_value("Thử tài khoản thiếu quyền")
-    if width == 375:
-        a.scroll_into_view_if_needed()
-        shot(page, "11_sales-vi-tuan-khoa" if lang == "vi" else "06_sales-en-tuan-khoa")
     assert page.evaluate("demo.historyLength()") == 2
     page.locator('[data-act="reload"]').click()
     expect(page.locator("#reasons-title")).to_contain_text("W50")
@@ -241,23 +360,26 @@ def sales(page, lang, width):
 
 
 def states(page, lang):
-    open_demo(page, "role=sales&slow")
+    open_demo(page, "role=sales&tab=reasons&slow")
     expect(page.locator(".reason-empty .loader")).to_be_visible()
     expect(page.locator(".reason-empty .loader i")).to_have_count(4)
     expect(row(page, "C001")).to_be_visible()
-    open_demo(page, "role=sales&complete")
+    open_demo(page, "role=sales&tab=reasons&complete")
     language(page, lang)
     expect(page.locator(".empty-copy")).to_contain_text("Đã đủ lý do" if lang == "vi" else "All reasons entered")
-    open_demo(page, "role=sales&empty")
+    open_demo(page, "role=sales&unpublished")
+    language(page, lang)
+    expect(page.locator("#pane-overview .ov-state")).to_contain_text("Chưa có tuần nào mở" if lang == "vi" else "No week is open")
+    open_demo(page, "role=sales&tab=reasons&empty")
     expect(page.locator(".empty-copy")).to_contain_text("Không có khách" if lang == "vi" else "no customers")
-    open_demo(page, "role=sales")
+    open_demo(page, "role=sales&tab=reasons")
     expect(row(page, "C001")).to_be_visible()
     row(page, "C001").locator("textarea").fill("Thử dòng biến mất")
     page.evaluate("demo.remove('C001')")
     row(page, "C001").locator("button").click()
     expect(row(page, "C001").locator(".inline-feedback")).to_contain_text("Không còn khách" if lang == "vi" else "no longer in the report")
     for role in ("sales", "fin"):
-        open_demo(page, f"role={role}&published&fatal")
+        open_demo(page, f"role={role}&tab=reasons&published&fatal")
         expect(page.locator("#fatal-box")).to_be_visible()
         expect(page.locator("#fatal")).to_contain_text("report-demo")
         other = "en" if lang == "vi" else "vi"
@@ -271,7 +393,7 @@ def states(page, lang):
 
 
 def motion(page):
-    open_demo(page, "role=fin&prepared&published")
+    open_demo(page, "role=fin&tab=reasons&prepared&published")
     cdp = page.context.new_cdp_session(page)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
     first = row(page, "C001")
@@ -340,7 +462,7 @@ def main():
         page = browser.new_page(viewport={"width": 1280, "height": 720})
         motion(page)
         page.close()
-        print("PASS: FIN 6 flows · Sales 6 flows · empty, complete, missing and fatal in both languages")
+        print("PASS: FIN 6 flows (access, preview, mail, overview) · Sales 6 flows · empty, complete, missing and fatal in both languages")
 
 
 if __name__ == "__main__":

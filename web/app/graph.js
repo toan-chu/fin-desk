@@ -1,8 +1,9 @@
-// Gọi Microsoft Graph: thư viện tài liệu SharePoint (liệt kê, tải, ghi, dời, quyền), danh bạ, chat Teams.
+// Gọi Microsoft Graph: thư viện tài liệu SharePoint (liệt kê, tải, ghi, dời, quyền), danh bạ, chat Teams, thư Outlook.
 const BASE = "https://graph.microsoft.com/v1.0";
 const encodePath = (p) => p.split("/").filter(Boolean).map(encodeURIComponent).join("/");
 export const DIRECTORY_SCOPES = ["User.Read.All"];
 export const CHAT_SCOPES = ["Chat.Create", "ChatMessage.Send"];
+export const MAIL_SCOPES = ["Mail.Send"];
 
 export class GraphError extends Error {
   constructor(method, url, status, body) {
@@ -131,6 +132,10 @@ export function createGraph(getToken) {
     sendChat: (chatId, html) => call("POST", `/chats/${chatId}/messages`, {
       ...json({ body: { contentType: "html", content: html } }), scopes: CHAT_SCOPES,
     }),
+    /** Kiểm trước khi gửi: lấy được token cho các quyền này chưa (chưa cấp thì ném lỗi consent_missing). */
+    ready: async (scopes) => { await getToken(scopes); return true; },
+    /** Gửi thư từ hộp thư người đang đăng nhập, lưu vào Sent Items của họ. */
+    sendMail: (message) => call("POST", "/me/sendMail", { ...json({ message, saveToSentItems: true }), scopes: MAIL_SCOPES }),
     // Dời trong cùng thư viện: giữ nguyên ID file. Trùng tên ở chỗ mới thì thay bản cũ (bản cũ vào thùng rác).
     move: (driveId, itemId, newParentId) =>
       call("PATCH", `/drives/${driveId}/items/${itemId}?@microsoft.graph.conflictBehavior=replace`,

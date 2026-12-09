@@ -1,9 +1,15 @@
 // Phần Sales ghi lý do (FD-03): xác định vai trò, đọc báo cáo tuần đang mở, lưu lý do, nối tên Sales với tài khoản,
-// mở quyền cho Sales (và thu quyền tuần trước), gửi tin Teams 1-1. Đặc tả: handoff/docs/SPEC-sales-ly-do-tren-web.md.
+// mở quyền cho Sales (và thu quyền tuần trước), gửi tin Teams 1-1 và thư Outlook có CC (FD-05), đọc báo cáo cho Tổng quan (FD-06/07).
+// Đặc tả: handoff/docs/SPEC-sales-ly-do-tren-web.md, handoff/docs/SPEC-dashboard-va-thong-bao.md.
 // Mọi lệnh gọi SharePoint đi qua g (createGraph) và workbook (createWorkbook) để thử được bằng bản giả.
 import { createWorkbook } from "./workbook.js";
 import { CodedError } from "./debtor.js";
 import { parseReceivables, rowsForNames, salesmenIn, summaryFor, noticeHtml, historyRow } from "./receivables.js";
+import { CHAT_SCOPES, MAIL_SCOPES } from "./graph.js";
+import { normTeam, mailPlan, address } from "./people.js";
+import { salesMail, leadersMail } from "./mail.js";
+import { parseSummary } from "./credit-model.js";
+import { dmy } from "./credit-labels.js";
 
 const SHEET = "Receivables";
 const lc = (s) => String(s ?? "").trim().toLowerCase();
@@ -145,6 +151,16 @@ export class SalesDesk {
       { names, updated: this.now().toISOString(), by: this.myUpn });
   }
 
+  /** Phân quyền nhận thư: Head FIN, quản lý của từng Sales, người nhận thư tổng hợp (master/_tool/team.json). */
+  async loadTeam() {
+    return normTeam(await this.readJson(`${this.toolPath}/team.json`));
+  }
+
+  async saveTeam(team) {
+    const tool = await this.g.itemByPath(this.drive.id, this.toolPath);
+    await this.g.putJson(this.drive.id, tool.id, "team.json", { ...normTeam(team), updated: this.now().toISOString(), by: this.myUpn });
+  }
+
   /** Danh bạ công ty để FIN chọn tài khoản cho từng tên Salesman. */
   async directory() {
     return (await this.g.users())
@@ -153,13 +169,26 @@ export class SalesDesk {
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }
 
+  /** Các tuần đã chạy theo reports.json, mới nhất trước: [{week, id, name}]. */
+  async reportWeeks() {
+    const idx = await this.readJson(`${this.toolPath}/reports.json`);
+    return Object.keys(idx?.weeks || {}).sort().reverse().map((w) => ({ week: w, id: idx.weeks[w].id, name: idx.weeks[w].name }));
+  }
+
   /** Tuần mới nhất đã chạy, theo reports.json. */
   async latest() {
-    const idx = await this.readJson(`${this.toolPath}/reports.json`);
-    const weeks = Object.keys(idx?.weeks || {}).sort();
-    if (!weeks.length) return null;
-    const w = weeks[weeks.length - 1];
-    return { week: w, id: idx.weeks[w].id, name: idx.weeks[w].name };
+    return (await this.reportWeeks())[0] || null;
+  }
+
+  /**
+   * Đọc nhiều sheet của một báo cáo để vẽ Tổng quan (chỉ đọc, song song). Trả về {item, sheets: {tên: mảng giá trị | null}}.
+   */
+  async readCredit(id, names) {
+    const item = await this.g.itemById(this.drive.id, id);
+    if (!item) throw new CodedError("report_missing", { id });
+    const wb = this.workbook(this.g, this.drive.id, id);
+    const grids = await Promise.all(names.map((n) => wb.grid(n)));
+    return { item, sheets: Object.fromEntries(names.map((n, i) => [n, grids[i]])) };
   }
 
   /** Tuần mới nhất, tên Salesman trong báo cáo đó kèm số khách, và bảng nối tên đã lưu. */
@@ -187,7 +216,7 @@ export class SalesDesk {
     for (const n of names) {
       const m = map[n];
       if (m.skip) continue;
-      (sales[lc(m.upn)] ||= { name: m.name, id: m.id, salesmen: [] }).salesmen.push(n);
+      (sales[lc(m.upn)] ||= { name: m.name, id: m.id, ...(m.mail ? { mail: m.mail } : {}), salesmen: [] }).salesmen.push(n);
     }
     const upns = Object.keys(sales).sort();
     const prev = await this.reloadCurrent();
@@ -198,11 +227,12 @@ export class SalesDesk {
       const gone = Object.entries(prev.sales || {}).filter(([k]) => !same || !sales[k]);
       if (gone.length) revoked = await this.revoke(prev.report.id, gone);
     }
-    const notified = same ? Object.fromEntries(Object.entries(prev.notified || {}).filter(([k]) => sales[k])) : {};
+    const keep = (o) => (same ? Object.fromEntries(Object.entries(o || {}).filter(([k]) => sales[k])) : {});
     const cur = {
       week: lt.week, report: { id: lt.id, name: item.name, webUrl: item.webUrl },
       published: this.now().toISOString(), by: this.myUpn,
-      sales: Object.fromEntries(upns.map((k) => [k, sales[k]])), notified,
+      sales: Object.fromEntries(upns.map((k) => [k, sales[k]])), notified: keep(prev?.notified), mailed: keep(prev?.mailed),
+      ...(same && prev?.leadersMailed ? { leadersMailed: prev.leadersMailed } : {}),
     };
     await this.g.putJson(this.drive.id, this.ws.id, "current.json", cur);
     this.current = cur;
@@ -231,35 +261,105 @@ export class SalesDesk {
     return n;
   }
 
-  /** Gửi tin Teams 1-1 cho từng Sales của tuần đang mở. Đã gửi rồi thì cần force. */
+  isMe(upn, s) {
+    return lc(upn) === this.myUpn || !!(s?.id && lc(s.id) === lc(this.me.id));
+  }
+
+  /** Ai nhận gì nếu bấm Gửi thông báo bây giờ (để xem trước): theo current.json và team.json. */
+  async notifyPlan() {
+    const cur = await this.reloadCurrent();
+    if (!cur?.report?.id) return null;
+    const others = Object.fromEntries(Object.entries(cur.sales || {}).filter(([u, s]) => !this.isMe(u, s)));
+    return { ...mailPlan(others, await this.loadTeam(), this.myUpn), skipped: Object.keys(cur.sales || {}).filter((u) => !others[u]) };
+  }
+
+  /** Dữ liệu chung cho tin và thư của tuần đang mở: dòng khách (Receivables), số chính (Summary, có thể thiếu), kỳ báo cáo. */
+  async noticeContext(cur) {
+    const { rows } = await this.readReport(cur.report.id);
+    let summary = null;
+    try {
+      summary = parseSummary(await this.workbook(this.g, this.drive.id, cur.report.id).grid("Summary"));
+    } catch (e) {
+      if (e.code !== "credit_layout") throw e;
+    }
+    const range = summary?.range ? `${dmy(summary.range[0])} – ${dmy(summary.range[1])}` : "";
+    return { rows, summary, range, by: this.me.displayName || this.myUpn };
+  }
+
+  /** Thư của một Sales, soạn đúng như lúc gửi thật. */
+  salesMailFor(lang, url, cur, ctx, p) {
+    const s = cur.sales[p.upn] || Object.entries(cur.sales).find(([k]) => lc(k) === p.upn)?.[1];
+    const mine = rowsForNames(ctx.rows, s.salesmen);
+    return { s, mine, mail: salesMail(lang, { week: cur.week, range: ctx.range, name: p.name, rows: mine, url, by: ctx.by }) };
+  }
+
+  /** Xem trước khi gửi: người nhận và thư mẫu của Sales đầu tiên. Không gửi gì. */
+  async notifySample(lang, url) {
+    const plan = await this.notifyPlan();
+    if (!plan) return null;
+    const first = plan.sales[0];
+    if (!first) return { plan, sample: null };
+    const cur = this.current;
+    const { mail } = this.salesMailFor(lang, url, cur, await this.noticeContext(cur), first);
+    return { plan, sample: { name: first.name, ...mail } };
+  }
+
+  /**
+   * Gửi thông báo tuần đang mở: mỗi Sales một tin Teams 1-1 và một thư Outlook (To Sales, CC quản lý + Head FIN),
+   * rồi một thư tổng hợp cho người nhận thư tổng hợp (CC Head FIN). Thư đi từ hộp thư người bấm.
+   * Kiểm quyền Teams và quyền gửi thư trước: thiếu một trong hai thì không gửi gì. Đã gửi rồi thì cần force.
+   */
   async notify(lang, url, { force = false } = {}) {
     const cur = await this.reloadCurrent();
     if (!cur?.report?.id) return { status: "not_published" };
-    const done = { ...(cur.notified || {}) };
-    if (!force && Object.keys(done).length) return { status: "already", notified: done };
-    const { rows } = await this.readReport(cur.report.id);
-    const sent = [], skipped = [], failed = [];
-    for (const [upn, s] of Object.entries(cur.sales || {})) {
-      if (upn === this.myUpn || (s.id && lc(s.id) === lc(this.me.id))) {
-        skipped.push(upn);
-        continue;
-      }
-      const sum = summaryFor(rowsForNames(rows, s.salesmen));
+    const notified = { ...(cur.notified || {}) }, mailed = { ...(cur.mailed || {}) };
+    if (!force && (Object.keys(notified).length || Object.keys(mailed).length || cur.leadersMailed)) {
+      return { status: "already", notified, mailed, leadersMailed: cur.leadersMailed || null };
+    }
+    await this.g.ready(CHAT_SCOPES);
+    await this.g.ready(MAIL_SCOPES);
+    const plan = await this.notifyPlan();
+    const ctx = await this.noticeContext(cur);
+    const { rows, summary, range, by } = ctx;
+    const sent = [], mailedNow = [], failed = [];
+    const attempt = async (upn, name, channel, fn) => {
       try {
-        const chat = await this.g.createChat(this.me.id, s.id);
-        await this.g.sendChat(chat.id, noticeHtml(lang, { week: cur.week, ...sum, url }));
-        done[upn] = this.now().toISOString();
-        sent.push(upn);
+        await fn();
+        return true;
       } catch (e) {
         if (e.code === "consent_missing") throw e;
-        failed.push({ upn, name: s.name, message: String(e.message || e) });
+        failed.push({ upn, name, channel, message: String(e.message || e) });
+        return false;
       }
+    };
+    for (const p of plan.sales) {
+      const { s, mine, mail: m } = this.salesMailFor(lang, url, cur, ctx, p);
+      if (await attempt(p.upn, p.name, "teams", async () => {
+        const chat = await this.g.createChat(this.me.id, s.id);
+        await this.g.sendChat(chat.id, noticeHtml(lang, { week: cur.week, ...summaryFor(mine), url }));
+      })) { notified[p.upn] = this.now().toISOString(); sent.push(p.upn); }
+      if (await attempt(p.upn, p.name, "mail", async () => {
+        await this.g.sendMail({ subject: m.subject, body: { contentType: "HTML", content: m.html },
+          toRecipients: p.to.map(address), ccRecipients: p.cc.map(address) });
+      })) { mailed[p.upn] = this.now().toISOString(); mailedNow.push(p.upn); }
     }
-    if (sent.length) {
-      cur.notified = done;
+    let leaders = false;
+    if (plan.leaders) {
+      leaders = await attempt("", "leaders", "mail", async () => {
+        if (!summary) throw new CodedError("credit_layout", { sheet: "Summary" });
+        const top = [...rows].filter((r) => r.overdue > 0.5).sort((a, b) => b.overdue - a.overdue);
+        const m = leadersMail(lang, { week: cur.week, range, now: summary.now, last: summary.last, top, url, by });
+        await this.g.sendMail({ subject: m.subject, body: { contentType: "HTML", content: m.html },
+          toRecipients: plan.leaders.to.map(address), ccRecipients: plan.leaders.cc.map(address) });
+      });
+      if (leaders) cur.leadersMailed = this.now().toISOString();
+    }
+    if (sent.length || mailedNow.length || leaders) {
+      cur.notified = notified;
+      cur.mailed = mailed;
       await this.g.putJson(this.drive.id, this.ws.id, "current.json", cur);
     }
     this.current = cur;
-    return { status: "ok", sent, skipped, failed };
+    return { status: "ok", sent, mailed: mailedNow, leaders, skipped: plan.skipped, failed, missingManager: plan.missingManager };
   }
 }
