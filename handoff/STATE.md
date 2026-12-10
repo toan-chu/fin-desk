@@ -1,4 +1,4 @@
-Cập nhật: 2026-12-10 12:48 UTC+7 - bởi claude
+Cập nhật: 2026-12-10 13:17 UTC+7 - bởi claude
 
 ## Việc đang mở
 FD-03 - người làm claude - đang-làm - vòng 1/2 - Sales ghi lý do trên web (code xong, còn thử thật cấp quyền và Teams)
@@ -11,6 +11,7 @@ FD-11 - người làm claude - chờ-soát - vòng 1/2 - Gửi thử: mọi tin 
 FD-12 - người làm claude - chờ-soát - vòng 1/2 - quản lý thấy và ghi lý do cho khách của team; chờ FIN Mở lại và Monica thử
 
 ## Hôm qua
+- 10/12: user push d043ad0 (FD-10..12). README viết lại thành v0.4 để user đọc hiểu cả hệ thống: thêm bảng ai thấy gì, luồng mỗi tuần, cách dùng theo từng vai, các lỗi mới; chưa commit.
 - 10/12 chiều: user chốt quản lý thấy và ghi được lý do cho team ("Làm, ghi được"). FD-12 xong code, chờ-soát; Node 59/59, `desk_browser.py` đạt (thêm vai quản lý). Sau khi push, FIN phải bấm Mở lại ở bước ② để current.json có team.
 - 10/12 trưa: user nối xong tên Sales trên trang thật. FD-10 (mũi tên ô chọn) và FD-11 (Gửi thử) xong code, chờ-soát; Node 56/56, `desk_browser.py` đạt. User hỏi quản lý thấy gì: hiện quản lý chỉ thấy khách của mình, cột Quản lý chỉ dùng để CC thư (xem mục Đang treo).
 - 10/12: FD-08 và FD-09 xong code, sang chờ-soát. Node 54/54, pytest 122 (23 bỏ qua), `desk_browser.py` đạt (vi/en × 1280, 1440, 375; Tổng quan vừa 1280×720). Làm hỏng thử 3 chỗ đều đỏ. W49 thật chỉ đọc: 67/67 khách, ô số khớp bảng, tổng 12 Sales khớp tổng phải thu. Tài khoản user thấy tab Incentive (thư mục đã có), chưa thấy PnL. Chưa commit.
