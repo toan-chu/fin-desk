@@ -15,9 +15,16 @@ const SITE = { ...CFG, sharepoint: { ...CFG.sharepoint, incentive: { workspace: 
 const moduleArg = args.get("modules") ?? "incentive,pnl";
 if (all) for (const k of moduleArg.split(",")) if (SITE.sharepoint[k]) demo.addFolder(SITE.sharepoint[k].workspace);
 const itemByPath = demo.g.itemByPath;
+const MODULE_PATHS = new Set([SITE.sharepoint.incentive.workspace, SITE.sharepoint.pnl.workspace]);
+window.moduleChecks = 0;   // phép thử trình duyệt chờ đủ hai lần kiểm quyền rồi mới kết luận "không thấy tab"
 demo.g.itemByPath = async (d, p) => {
-  if (args.has("modulesFail") && p === SITE.sharepoint.pnl.workspace) throw Object.assign(new Error("Demo 503"), { status: 503 });
-  return itemByPath(d, p);
+  try {
+    if (args.has("modulesFail") && p === SITE.sharepoint.pnl.workspace) throw Object.assign(new Error("Demo 503"), { status: 503 });
+    return await itemByPath(d, p);
+  } finally {
+    // đếm sau khi trang đã nhận kết quả và vẽ lại (việc hẹn giờ chạy sau mọi promise đang chờ)
+    if (MODULE_PATHS.has(p)) setTimeout(() => { window.moduleChecks += 1; }, 0);
+  }
 };
 const { workspace } = CFG.sharepoint.debtor;
 const currentPath = workspace + "/current.json";

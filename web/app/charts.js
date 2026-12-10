@@ -7,6 +7,10 @@ import { escapeHtml as esc } from "./view-controls.js";
 export const AGE_COLORS = ["#2e9e63", "#f7c59f", "#f09a6a", "#e2673f", "#c23b2b", "#7d1d3f"];
 export const TIER_COLORS = { N4: "#7d1d3f", N3: "#d93a3a", N2: "#f09a6a", N1: "#f7c59f", X: "#7a4fd0", N0: "#2e9e63" };
 export const SERIES = { total: "#7a4fd0", overdue: "#d93a3a", collected: "#1a93a8" };
+// Phân loại (Sales, vendor) cho biểu đồ vòng: slot 1–7 của bảng màu dataviz, đã chạy validate_palette (light, nền #fff):
+// đạt mù màu và tách màu; 4 màu dưới 3:1 so với nền nên luôn kèm chú thích có tên và kiểu xem Bảng. Phần "Khác" màu xám.
+export const CAT_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
+export const OTHER_COLOR = "#a39fae";
 
 const locale = (lang) => (lang === "vi" ? "vi-VN" : "en-GB");
 /** Số tiền đủ, nhóm nghìn theo ngôn ngữ; 0 hoặc trống là "—". */
@@ -197,3 +201,97 @@ export function attachLineCharts(root) {
     if (wrap) at(wrap, JSON.parse(wrap.dataset.line).labels.length - 1);
   });
 }
+
+// ---------- FD-08: các kiểu xem còn thiếu so với dashboard cũ ----------
+
+const attr = (k, v) => (v ? " " + k + '="' + esc(v) + '"' : "");
+
+/** Nút đổi kiểu xem của một thẻ: options [[key, nhãn]], id là tên thẻ. Bấm thì view nhận data-card-view="id:key". */
+export function viewSwitch(id, options, current) {
+  if (options.length < 2) return "";
+  const i = Math.max(0, options.findIndex(([k]) => k === current));
+  return '<div class="seg view-seg" role="group" style="--count:' + options.length + ";--selected:" + i + '"><span class="glider" aria-hidden="true"></span>'
+    + options.map(([k, label]) => '<button type="button" data-card-view="' + esc(id + ":" + k) + '" aria-pressed="' + (k === current) + '">' + esc(label) + "</button>").join("")
+    + "</div>";
+}
+
+/**
+ * Biểu đồ vòng (một tổng chia phần): parts [{label, value, color, action?, tipRows?}]. Khe 2px giữa các phần,
+ * giữa vòng là tổng; chú thích có tên và số ở bên (bắt buộc, vì màu không đủ để nhận phần).
+ */
+export function donut(parts, lang, { center = "" } = {}) {
+  const P = parts.filter((p) => p.value > 0.5);
+  const total = P.reduce((s, p) => s + p.value, 0);
+  if (!total) return '<div class="seg-bar empty"></div>';
+  const gap = P.length > 1 ? 0.9 : 0;
+  let off = 0;
+  const arcs = P.map((p) => {
+    const share = p.value / total * 100, len = Math.max(0.05, share - gap);
+    const el = '<circle class="arc" r="40" cx="50" cy="50" pathLength="100" stroke-dasharray="' + len.toFixed(3) + " " + (100 - len).toFixed(3)
+      + '" stroke-dashoffset="' + (-off).toFixed(3) + '" style="stroke:' + p.color + '"' + attr("data-action", p.action)
+      + tip(p.label, p.tipRows || [{ label: pct(p.value, total, lang), value: money(p.value, lang) }]) + "/>";
+    off += share;
+    return el;
+  }).join("");
+  return '<div class="donut-wrap"><svg class="donut" viewBox="0 0 100 100" role="img" aria-label="' + esc(center) + '"><g transform="rotate(-90 50 50)">' + arcs
+    + '</g><text class="donut-total" x="50" y="50">' + esc(compact(total, lang)) + '</text><text class="donut-label" x="50" y="62">' + esc(center) + "</text></svg>"
+    + legend(P, lang) + "</div>";
+}
+
+/** Bảng số: head [{label, num}], rows [{cells, action?}]; ô là chữ (tự thoát) hoặc {html} khi đã dựng sẵn. */
+export function dataTable(head, rows, { empty = "—" } = {}) {
+  if (!rows.length) return '<p class="muted">' + esc(empty) + "</p>";
+  const cell = (v, i) => '<td class="' + (head[i]?.num ? "num" : "") + '">' + (v && typeof v === "object" ? v.html : esc(v)) + "</td>";
+  return '<div class="table-wrap scroll"><table class="ov-table data-table"><thead><tr>' + head.map((h) => '<th class="' + (h.num ? "num" : "") + '">' + esc(h.label) + "</th>").join("")
+    + "</tr></thead><tbody>" + rows.map((r) => "<tr" + (r.action ? ' class="ov-row" tabindex="0" data-action="' + esc(r.action) + '"' : "") + ">"
+      + r.cells.map(cell).join("") + "</tr>").join("") + "</tbody></table></div>";
+}
+
+/** Thanh chồng nhiều dòng (mỗi dòng một tổng chia phần, cùng thang): items [{label, sub, parts:[{label, value, color}], action, tipRows}]. */
+export function stackRows(items, lang) {
+  if (!items.length) return "";
+  const totalOf = (x) => x.parts.reduce((s, p) => s + Math.max(0, p.value), 0);
+  const top = Math.max(...items.map(totalOf), 1);
+  return '<ol class="bar-list stack-rows">' + items.map((x) => {
+    const tot = totalOf(x);
+    const segs = x.parts.filter((p) => p.value > 0.5).map((p) => '<i style="flex:' + (p.value / top).toFixed(5) + " 0 0;background:" + p.color + '"></i>').join("");
+    const inner = '<span class="bl-name">' + esc(x.label) + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</span>"
+      + '<span class="bl-track stack">' + segs + '<i class="rest" style="flex:' + Math.max(0, 1 - tot / top).toFixed(5) + ' 0 0"></i></span>'
+      + '<span class="bl-value">' + esc(compact(tot, lang)) + "</span>";
+    const tipAttr = tip(x.label, x.tipRows || x.parts.filter((p) => p.value > 0.5).map((p) => ({ label: p.label, value: money(p.value, lang), color: p.color })));
+    return "<li>" + (x.action ? '<button type="button" class="bl-row" data-action="' + esc(x.action) + '"' + tipAttr + ">" + inner + "</button>"
+      : '<div class="bl-row"' + tipAttr + ">" + inner + "</div>") + "</li>";
+  }).join("") + "</ol>";
+}
+
+/** Cột theo tuần (cùng dữ liệu biểu đồ đường, một trục): mỗi tuần một nhóm cột, rê chuột hoặc Tab tới nhóm là hiện số. */
+export function columns(series, labels, lang, title) {
+  const W = 280, H = 170, L = 48, R = 8, T = 10, B = 22;
+  const all = series.flatMap((s) => s.values.filter((v) => typeof v === "number"));
+  if (!labels.length || !all.length) return "";
+  const top = Math.max(...all, 0) * 1.08 || 1;
+  const y = (v) => T + (H - T - B) * (1 - Math.max(0, v) / top);
+  const n = labels.length, gw = (W - L - R) / n, k = series.length;
+  const bw = Math.max(2, Math.min(12, (gw * 0.78 - (k - 1) * 2) / k));
+  const grid = [0, 0.5, 1].map((f) => {
+    const v = (top / 1.08) * f, yy = y(v).toFixed(1);
+    return '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/><text class="tick" text-anchor="end" x="' + (L - 5) + '" y="' + (+yy + 4) + '">'
+      + esc(f ? compact(v, lang) : "0") + "</text>";
+  }).join("");
+  const step = Math.ceil(n / 4);
+  const groups = labels.map((l, i) => {
+    const x0 = L + i * gw + (gw - (k * bw + (k - 1) * 2)) / 2;
+    const bars = series.map((s, j) => {
+      const v = s.values[i];
+      if (typeof v !== "number" || v <= 0) return "";
+      const yy = y(v), h = Math.max(1, H - B - yy);
+      return '<rect style="fill:' + s.color + '" x="' + (x0 + j * (bw + 2)).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"/>';
+    }).join("");
+    const tick = (n - 1 - i) % step === 0 ? '<text class="tick" text-anchor="middle" x="' + (L + i * gw + gw / 2).toFixed(1) + '" y="' + (H - 5) + '">'
+      + esc(String(l).replace(/^\d{4}-/, "")) + "</text>" : "";
+    return bars + tick + '<rect class="hit"' + tip(String(l), series.map((s) => ({ label: s.label, color: s.color, value: money(s.values[i], lang) })))
+      + ' x="' + (L + i * gw).toFixed(1) + '" y="0" width="' + gw.toFixed(1) + '" height="' + H + '"/>';
+  }).join("");
+  return '<div class="col-chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(title) + '">' + grid + groups + "</svg></div>";
+}
+

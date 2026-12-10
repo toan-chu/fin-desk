@@ -4,12 +4,12 @@
 [![Python](https://img.shields.io/badge/Python%203.12-Pyodide-4d148c?style=for-the-badge&logo=python&logoColor=white)](#)
 [![Hạ tầng](https://img.shields.io/badge/SharePoint%20%2B%20GitHub%20Pages-0078D4?style=for-the-badge)](#)
 [![Nền tảng](https://img.shields.io/badge/trình%20duyệt-web-ff6200?style=for-the-badge)](#)
-[![Phép thử](https://img.shields.io/badge/phép%20thử-170%20đạt-2ea043?style=for-the-badge)](#-hỏng-thì-làm-gì)
+[![Phép thử](https://img.shields.io/badge/phép%20thử-176%20đạt-2ea043?style=for-the-badge)](#-hỏng-thì-làm-gì)
 
 > **Bàn làm việc trên web của phòng Tài chính Trustana Việt Nam: chạy báo cáo công nợ tuần mà không phụ thuộc máy tính của ai.**
 > FIN thả 6 file MISA/SMS vào thư mục `debtor/` trên SharePoint -> bấm Chạy trên web, tính ngay trong trình duyệt -> báo cáo Excel nằm ở `debtor/`, file gốc tự cất vào `raw/<tuần>/`.
 
-Đang dựng (v0.3): chạy công nợ tuần trên web đã chạy thật tuần W49 (khoảng 40 giây, số khớp bản FIN). Mới thêm: tab Tổng quan (Credit Dashboard ngay trên web cho CEO, FIN; Sales thấy tổng quan khách của mình), tab Phân quyền (nối tên Sales một lần, chọn Head FIN, quản lý, người nhận thư tổng hợp), và Gửi thông báo bằng cả tin Teams lẫn thư Outlook. Thư Outlook cần IT cấp quyền `Mail.Send` trước khi dùng thật. Incentive làm ở các phiếu sau.
+Đang dựng (v0.3): chạy công nợ tuần trên web đã chạy thật tuần W49 (khoảng 40 giây, số khớp bản FIN). Mới thêm: tab Credit Dashboard đủ như bản cũ (8 ô số, bộ lọc chung, trang riêng từng Sales, phải trả, dòng tiền, In / Lưu PDF) cho CEO, FIN; Sales thấy tổng quan khách của mình; tab lớn Incentive và PnL chỉ hiện với người mở được thư mục của nó (chưa có nội dung), tab Phân quyền (nối tên Sales một lần, chọn Head FIN, quản lý, người nhận thư tổng hợp), và Gửi thông báo bằng cả tin Teams lẫn thư Outlook. Thư Outlook cần IT cấp quyền `Mail.Send` trước khi dùng thật. Incentive làm ở các phiếu sau.
 
 ## 🎯 Ai làm gì
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | 👩‍💼 FIN | Mỗi tuần thả 6 file vào `debtor/`, bấm Chạy tuần mới; mở tuần cho Sales và bấm Gửi thông báo (tin Teams + thư từ hộp thư của chính mình); khai Phân quyền một lần | Không |
 | 🧑‍💼 Sales | Mở web: xem tổng nợ, khách nợ lâu, hoá đơn sắp đến hạn của mình; ghi lý do trễ hạn | Không |
-| 👔 CEO | Xem tab Tổng quan (Credit Dashboard); nhận thư tổng hợp mỗi tuần | Không |
+| 👔 CEO | Xem tab Credit Dashboard; nhận thư tổng hợp mỗi tuần | Không |
 | 🧑‍🔧 IT (user) | Quản lý app Entra `fin-desk` (kể cả quyền `Mail.Send`), quyền thư mục SharePoint | Không |
 | 🛠️ Người bảo trì | Sửa code, chạy phép thử, đẩy lên `main` | Có |
 
@@ -67,7 +67,8 @@ rồi mở `http://localhost:5500/`. `_site/` là bản dựng, không đưa lê
 6. Xong việc, Di chuyển (Move, không Copy) báo cáo ra `WeeklyDebtReport/` như các năm trước.
 7. Lần đầu (và khi có Sales mới): tab **Phân quyền**, bấm vào ô tài khoản của từng tên còn trống: người có email trùng tên gọi đứng đầu, gắn nhãn "Trùng tên gọi", chọn đúng người (tên không phải Sales thì chọn Bỏ qua), chọn quản lý của từng Sales, Head FIN và người nhận thư tổng hợp, bấm **Lưu phân quyền**.
 8. Tab **Lý do Sales**: bấm **Mở cho Sales**, bấm **Xem trước** để xem ai nhận, ai được CC và thư mẫu, rồi bấm **Gửi**. Mỗi Sales nhận một tin Teams và một thư (CC quản lý + Head FIN); người nhận thư tổng hợp nhận một thư số chính.
-9. Tab **Tổng quan**: số chính, tuổi nợ, xu hướng, khách, Sales, rủi ro, phải trả và dòng tiền của tuần chọn trong ô tuần.
+9. Tab **Credit Dashboard**: chọn tuần ở ô tuần. Thanh lọc trên cùng (tìm khách, Sales, nhóm rủi ro, tuổi nợ) áp cho mọi mục trừ Phải trả; bấm một tuổi nợ hay nhóm rủi ro trên biểu đồ cũng là lọc. Bấm tên một Sales để mở trang riêng của người đó. Mỗi thẻ có nút đổi kiểu xem (Vòng / Cột / Bảng). **In / Lưu PDF** in đủ 6 mục theo bộ lọc đang chọn; muốn lưu PDF thì chọn "Lưu dưới dạng PDF" trong hộp in. 8 ô số đầu trang luôn là số cả công ty.
+10. Tab lớn **Incentive** và **PnL** ở đầu trang chỉ hiện với người mở được thư mục `Finance/ManagementAccounting/IncentiveCalculation` và `Finance/ManagementAccounting/PnL` trên SharePoint; muốn ai thấy thì cấp quyền thư mục cho người đó. Hai tab này chưa có nội dung.
 
 ## ❓ Hỏng thì làm gì
 

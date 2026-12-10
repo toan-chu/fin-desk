@@ -175,15 +175,15 @@ def notify(page, lang, width):
 
 
 def board(page, lang, width):
-    """Tổng quan cho CEO, FIN: năm mục, bấm khách mở chi tiết tại chỗ, nằm gọn một màn hình ở máy tính."""
+    """Credit Dashboard (FD-06, FD-08): 8 ô số, bộ lọc chung, 6 mục, trang Sales, đổi kiểu xem, in đủ 6 mục."""
     tab(page, "overview")
-    expect(page.locator(".ov-tiles .tile")).to_have_count(4)
+    expect(page.locator(".ov-tiles.eight .tile")).to_have_count(8)
     expect(page.locator(".line-chart svg")).to_be_visible()
     if width > 760:
         fits(page, f"Overview {lang} {width}")
     check(page, f"Overview {lang} {width}")
     if (width, lang) in ((1280, "vi"), (1440, "en")):
-        shot(page, "FD-06", "01_tong-quan-vi" if lang == "vi" else "02_tong-quan-en")
+        shot(page, "FD-08", "01_tong-quan-vi" if lang == "vi" else "02_tong-quan-en")
     total = page.locator(".ov-tiles .tile-value").first
     now = total.inner_text()
     expect(page.locator(".ov-period")).to_contain_text("30/11")
@@ -197,23 +197,137 @@ def board(page, lang, width):
         && el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize) < 11)
       .map((el) => el.textContent.trim().slice(0, 30))""")
     assert not small, (f"text under 11px {lang} {width}", small)
+    # bộ lọc chung: chọn một tuổi nợ trên biểu đồ (bằng phím) là lọc; ô số vẫn là số cả công ty, có dòng nhắc
+    count = page.locator(".ov-count")
+    expect(count).to_contain_text("60/60")
+    arc = page.locator('[data-card="ovAge"] [data-action="bucket:5"]')
+    arc.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator('[data-filter="bucket"]')).to_have_value("5")
+    expect(count).not_to_contain_text("60/60")
+    expect(page.locator(".ov-filter-note")).to_be_visible()
+    expect(total).to_have_text(now)
+    # đổi kiểu xem từng thẻ
+    page.locator('[data-card-view="ovAge:table"]').click()
+    expect(page.locator('[data-card="ovAge"] .data-table')).to_be_visible()
+    page.locator('[data-card-view="ovTrend:bar"]').click()
+    expect(page.locator('[data-card="ovTrend"] .col-chart svg')).to_be_visible()
+    check(page, f"Views {lang} {width}")
+    page.locator('[data-card-view="ovAge:donut"]').click()
+    page.locator('[data-card-view="ovTrend:line"]').click()
+    page.locator(".ov-filterbar [data-action=clear]").click()
+    expect(count).to_contain_text("60/60")
+    # Sales: bấm một Sales là mở trang riêng, bộ lọc chung đổi theo, áp cho cả mục Khách hàng
     page.locator('[data-section="sales"]').click()
-    page.locator('.ov-body[data-view="sales"] .ov-row').filter(has_text="Chi Le").click()
-    expect(page.locator('[data-section="customers"]')).to_have_attribute("aria-pressed", "true")
-    expect(page.locator(".ov-count")).not_to_contain_text("60/60")
+    page.locator(".ov-sales-table .ov-row").filter(has_text="Chi Le").click()
+    expect(page.locator(".ov-sales-head h2")).to_have_text("Chi Le")
+    expect(page.locator('[data-filter="sales"]')).to_have_value("Chi Le")
+    expect(page.locator('.ov-body[data-view="sales"] .ov-tiles .tile')).to_have_count(4)
+    expect(page.locator('[data-card="sdAge"] .donut')).to_be_visible()
+    check(page, f"Sales page {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-08", "03_trang-sales-vi")
+    page.locator('[data-section="customers"]').click()
+    expect(count).not_to_contain_text("60/60")
     expect(page.locator(".ov-row").first).to_contain_text("Chi Le")
-    page.locator(".ov-customers [data-action=clear]").click()
+    page.locator('[data-section="sales"]').click()
+    page.locator('[data-action="sales-all"]').click()
+    expect(page.locator(".ov-sales-head")).to_have_count(0)
+    expect(page.locator('[data-filter="sales"]')).to_have_value("")
+    # khách: chi tiết có thêm biểu đồ tuổi nợ và ai đang phụ trách
+    page.locator('[data-section="customers"]').click()
     expect(page.locator(".ov-row")).to_have_count(60)
     page.locator(".ov-row").filter(has_text="C004").click()
     expect(page.locator(".ov-detail")).to_be_visible()
     expect(page.locator(".ov-detail .signals li")).to_have_count(7)
+    expect(page.locator('.ov-detail [data-card="custAge"] .donut')).to_be_visible()
+    expect(page.locator('.ov-detail [data-card="custWho"] .donut')).to_be_visible()
     check(page, f"Customers {lang} {width}")
     if width == 1280 and lang == "vi":
-        shot(page, "FD-06", "03_chi-tiet-khach-vi")
-    for section in ("sales", "risk", "cash", "overview"):
+        shot(page, "FD-08", "04_chi-tiet-khach-vi")
+    # bấm người phụ trách trong chi tiết khách là mở trang riêng của Sales đó; quay về thì bỏ lọc Sales
+    who = page.locator('.ov-detail [data-card="custWho"] [data-action^="sales:"]').first
+    name = who.get_attribute("data-action").split(":", 1)[1]
+    who.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(".ov-sales-head h2")).to_have_text(name)
+    page.locator('[data-action="sales-all"]').click()
+    expect(count).to_contain_text("60/60")
+    # Phải trả: bộ lọc khách tắt và nói lý do; 15 vendor lớn nhất, 7 vendor + phần còn lại
+    page.locator('[data-section="payables"]').click()
+    expect(page.locator('[data-card="pTop"] .bl-row')).to_have_count(12)
+    expect(page.locator('[data-card="pShare"] .arc')).to_have_count(8)
+    expect(page.locator('[data-filter="q"]')).to_be_disabled()
+    expect(page.locator(".ov-filter-note")).to_be_visible()
+    check(page, f"Payables {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-08", "05_phai-tra-vi")
+    # Dòng tiền: kênh thu, 10 khách trả nhiều nhất, 10 vendor được trả nhiều nhất
+    page.locator('[data-section="cash"]').click()
+    expect(page.locator('[data-card="chChannels"] .arc')).to_have_count(4)
+    expect(page.locator('[data-card="chPayers"] .bl-row')).to_have_count(8)
+    expect(page.locator('[data-card="chPaid"] .bl-row')).to_have_count(5)
+    expect(page.locator('[data-filter="q"]')).to_be_enabled()
+    check(page, f"Cash {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-08", "06_dong-tien-vi")
+    for section in ("sales", "risk", "overview"):
         page.locator(f'[data-section="{section}"]').click()
         expect(page.locator(f'.ov-body[data-view="{section}"]')).to_be_visible()
         check(page, f"{section} {lang} {width}")
+    # In / Lưu PDF: đủ 6 mục; in xong thì bản in được dọn
+    page.evaluate("window.print = () => { window.printed = [...document.querySelectorAll('.ov-print .print-section > h2')].map((h) => h.textContent); }")
+    page.locator(".ov-print-button").click()
+    printed = page.evaluate("window.printed")
+    assert len(printed) == 6, printed
+    if width == 1280 and lang == "vi":
+        page.emulate_media(media="print")
+        page.screenshot(path=SHOTS / "20261209_FD-08_07_ban-in-vi.png", full_page=True, animations="disabled")
+        page.emulate_media(media="screen")
+    page.evaluate("dispatchEvent(new Event('afterprint'))")
+    expect(page.locator(".ov-print")).to_be_hidden()
+    expect(page.locator("body")).not_to_have_class(re.compile("printing"))
+    print(f"Print {lang} {width}: {len(printed)} sections")
+
+
+def modules(page, lang, width):
+    """Tab lớn (FD-09): chỉ người mở được thư mục mới thấy Incentive, PnL; trang trống; về Công nợ giữ nguyên tab con."""
+    def checked():
+        page.wait_for_function("window.moduleChecks >= 2")
+
+    open_demo(page, "role=fin&tab=reasons")
+    language(page, lang)
+    nav = page.locator("#modules")
+    expect(nav).to_be_visible()
+    expect(nav.locator("button:visible")).to_have_count(3)
+    expect(page.locator('[data-module="debtor"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('[data-tab="overview"]')).to_have_text("Credit Dashboard")
+    page.locator('[data-module="incentive"]').click()
+    expect(page.locator("#pane-incentive")).to_be_visible()
+    expect(page.locator("#pane-incentive")).to_contain_text("Fin/IncentiveCalculation")
+    expect(page.locator("#tabs")).to_be_hidden()
+    expect(page.locator("#pane-reasons")).to_be_hidden()
+    check(page, f"Incentive {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-09", "01_tab-incentive-vi")
+    if width == 375 and lang == "vi":
+        shot(page, "FD-09", "02_tab-lon-dien-thoai-vi")
+    page.locator('[data-module="pnl"]').click()
+    expect(page.locator("#pane-pnl")).to_contain_text("Fin/PnL")
+    expect(page.locator("#pane-incentive")).to_be_hidden()
+    page.locator('[data-module="debtor"]').click()
+    expect(page.locator('[data-tab="reasons"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#pane-reasons")).to_be_visible()
+    expect(page.locator("#pane-pnl")).to_be_hidden()
+    for query, shown in (("role=fin&modules=incentive", 2), ("role=fin&modulesFail", 2), ("role=fin&modules=none", 0), ("role=sales", 0)):
+        open_demo(page, query)
+        checked()
+        if shown:
+            expect(nav.locator("button:visible")).to_have_count(shown)
+            expect(page.locator('[data-module="pnl"]')).to_be_hidden()
+        else:
+            expect(nav).to_be_hidden()
+        print(f"Modules {query} {lang} {width}: {shown or 'hidden'}")
 
 
 def open_demo(page, query):
@@ -467,6 +581,7 @@ def main():
                 page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
                 finance(page, lang, width)
                 sales(page, lang, width)
+                modules(page, lang, width)
                 assert outside == [], outside
                 assert errors == [], errors
                 page.close()

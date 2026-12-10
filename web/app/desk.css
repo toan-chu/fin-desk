@@ -383,7 +383,7 @@ progress::-moz-progress-bar { background: var(--good); border-radius: 999px; }
 .tabs { --count: 4; }
 #pane-overview, #pane-people { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
 .ov-bar, .people-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.ov-tabs { --count: 5; }
+.ov-tabs { --count: 6; }
 .ov-tabs button { font-size: 13px; padding-inline: 12px; }
 .ov-week { flex: 0 0 132px; }
 .ov-week select { height: 36px; }
@@ -419,7 +419,8 @@ progress::-moz-progress-bar { background: var(--good); border-radius: 999px; }
 .ov-card h3 { font-size: 16px; }
 .tab-hint + .ov-grid { margin-top: -2px; }
 [data-view="risk"] .ov-grid { grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr); }
-[data-view="cash"] .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.ov-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ov-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ov-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 [data-view="customers"] > .ov-card, [data-view="sales"] > .ov-card { flex: 1; min-height: 260px; }
 [data-view="customers"] .table-wrap, [data-view="sales"] .table-wrap { flex: 1; min-height: 0; }
@@ -563,7 +564,7 @@ button.icon { width: 36px; min-width: 36px; padding: 0; font-size: 18px; line-he
 }
 @media screen and (max-width: 1099px) {
   .people-body { grid-template-columns: minmax(0, 1fr); }
-  [data-view="cash"] .ov-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ov-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 760px) {
   .tabs button { padding-inline: 9px; font-size: 12px; white-space: nowrap; }
@@ -573,7 +574,7 @@ button.icon { width: 36px; min-width: 36px; padding: 0; font-size: 18px; line-he
   .tabs button[aria-pressed="true"], .ov-tabs button[aria-pressed="true"] { background: var(--brand); }
   .ov-bar .sp { display: none; }
   .ov-tiles, .ov-tiles.four, .ov-detail-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-grid, [data-view="risk"] .ov-grid, [data-view="cash"] .ov-grid, .so-body > .ov-grid, .ov-detail-grid, .notify-preview { grid-template-columns: minmax(0, 1fr); }
+  .ov-grid, .ov-grid.two, .ov-grid.three, [data-view="risk"] .ov-grid, .so-body > .ov-grid, .ov-detail-grid, .notify-preview { grid-template-columns: minmax(0, 1fr); }
   .tile-label { padding-right: 0; }
   .tile .spark { display: none; }
   .tile-value { font-size: 18px; }
@@ -604,3 +605,89 @@ button.icon { width: 36px; min-width: 36px; padding: 0; font-size: 18px; line-he
 .bl-name small { white-space: normal; }
 .so-body .ov-table td:first-child { min-width: 150px; }
 .map-options [role="option"] em.chip { margin-left: 6px; padding: 1px 7px; font-size: 11px; font-style: normal; vertical-align: 1px; }
+
+/* FD-08 · Credit Dashboard đầy đủ: bộ lọc chung, 8 ô số, kiểu xem từng thẻ, biểu đồ vòng / cột / cột chồng, trang Sales, bản in */
+.ov-filterbar .ov-count { white-space: nowrap; }
+.ov-filter-note { flex-basis: 100%; margin: 0; font-size: 12px; }
+.ov-filterbar [disabled] { opacity: .55; }
+/* 8 ô trên một hàng ở máy tính: tên ô tối đa 2 dòng, số đủ, dưới là so với tuần trước; phần giải thích trong khung nhắc */
+.ov-tiles.eight { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.ov-tiles.eight .tile { grid-template-rows: auto auto 1fr; padding: 8px 10px; }
+.ov-tiles.eight .tile-label { min-height: 2.5em; padding-right: 0; line-height: 1.25; }
+.ov-tiles.eight .tile-value { font-size: 17px; }
+[data-view="overview"] .ov-card h3 { font-size: 15px; }
+.ov-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ov-card > header > div { min-width: 0; }
+.ov-card.flat { padding: 10px 12px; border: 1px solid var(--line); box-shadow: none; }
+.view-seg { flex: none; }
+.view-seg { padding: 3px; }
+.view-seg .glider { inset: 3px auto 3px 3px; width: calc((100% - 6px) / var(--count)); }
+.view-seg button { min-height: 24px; padding: 2px 7px; font-size: 12px; }
+.ov-card > header { flex-wrap: wrap; }
+.donut-wrap { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; }
+.donut-wrap .legend { grid-template-columns: minmax(0, 1fr); }
+.donut { display: block; width: 100%; height: auto; overflow: visible; }
+.donut .arc { fill: none; stroke-width: 14; cursor: default; transition: opacity .15s; }
+.donut .arc[data-action] { cursor: pointer; }
+.donut:hover .arc { opacity: .55; }
+.donut .arc:hover, .donut .arc:focus-visible { opacity: 1; outline: none; }
+.donut-total { fill: var(--ink); font: 700 15px Quicksand, sans-serif; text-anchor: middle; }
+.donut-label { fill: var(--muted); font: 600 11px Montserrat, sans-serif; text-anchor: middle; }
+.col-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.col-chart .grid { stroke: var(--line); stroke-width: 1; }
+.col-chart .tick { fill: var(--muted); font: 500 11px Montserrat, sans-serif; }
+.col-chart .hit { fill: transparent; }
+.col-chart .hit:hover, .col-chart .hit:focus-visible { fill: rgba(122, 79, 208, .07); outline: none; }
+.bl-track.stack { display: flex; gap: 2px; }
+.bl-track.stack i { height: 14px; min-width: 2px; border-radius: 0; }
+.bl-track.stack i:nth-last-child(2) { border-radius: 0 4px 4px 0; }
+.bl-track.stack i.rest { min-width: 0; background: transparent; }
+.ov-grid .table-wrap { max-height: 340px; }
+.data-table td { white-space: nowrap; }
+.data-table td:first-child { white-space: normal; min-width: 120px; }
+.ov-sales-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.ov-sales-head h2 { font-size: 20px; }
+.ov-sales-head p { flex-basis: 100%; margin: 0; font-size: 12px; }
+.ov-detail-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.legend.inline { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.legend.inline li { grid-template-columns: 10px auto auto; }
+[data-view="sales"] > .ov-card.ov-sales-table { flex: 1 0 260px; }
+.ov-print { display: none; }
+.ov-print .print-head { margin-bottom: 12px; }
+.ov-print .print-head h1 { font-size: 22px; }
+.ov-print .print-section { display: flex; flex-direction: column; gap: 10px; break-before: page; }
+.ov-print .print-section:first-of-type { break-before: auto; }
+.ov-print .print-section > h2 { margin-top: 6px; }
+/* co giãn đặt sau cùng để thắng các quy tắc FD-08 ở trên */
+@media screen and (max-width: 1199px) {
+  .ov-tiles.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 760px) {
+  .ov-tiles.eight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* điện thoại: mỗi ô lọc một hàng để tên nhóm dài như "N1 · Quá hạn bình thường" không bị cắt */
+  .ov-filterbar .select-wrap { flex: 1 1 100%; }
+  .ov-detail-charts { grid-template-columns: minmax(0, 1fr); }
+  .view-seg { display: flex; flex-wrap: wrap; }
+  .view-seg .glider { display: none; }
+  .view-seg button[aria-pressed="true"] { background: var(--brand); }
+  .ov-card > header { flex-wrap: wrap; }
+}
+/* "In / Lưu PDF" (FD-08): chỉ in bản dựng sẵn đủ 6 mục, giữ màu biểu đồ. Đặt cuối file để thắng mọi luật màn hình ở trên:
+   luật in chung ẩn mọi nút, nên thanh biểu đồ bấm được phải hiện lại; thẻ và bảng không bị giới hạn chiều cao khi in. */
+@media print {
+  body.printing .desk-header, body.printing #tabs, body.printing #modules, body.printing #demo-controls,
+  body.printing #pane-overview > :not(.ov-print) { display: none !important; }
+  body.printing main { padding: 0; }
+  body.printing .ov-print { display: block; }
+  body.printing .ov-print, body.printing .ov-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.printing .ov-print button.bl-row { display: grid !important; }
+  body.printing .ov-print .view-seg, body.printing .ov-print [data-action="sales-all"] { display: none !important; }
+  body.printing .ov-print .card { flex: none !important; min-height: 0 !important; box-shadow: none; border: 1px solid #ddd; }
+  body.printing .ov-print .ov-card:not(:has(.table-wrap)), body.printing .ov-print .tile { break-inside: avoid; }
+  body.printing .ov-print .table-wrap { flex: none !important; max-height: none !important; overflow: visible !important; }
+  body.printing .ov-print .ov-tiles, body.printing .ov-print .ov-tiles.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body.printing .ov-print .ov-grid, body.printing .ov-print .ov-grid.two, body.printing .ov-print .ov-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.printing .ov-print [data-view="risk"] .ov-grid { grid-template-columns: minmax(0, 1fr); }
+  body.printing .ov-print .line-chart svg, body.printing .ov-print .col-chart svg { max-width: 420px; }
+}
+
