@@ -6,8 +6,8 @@ import { createWorkbook } from "./workbook.js";
 import { CodedError } from "./debtor.js";
 import { parseReceivables, rowsForNames, salesmenIn, summaryFor, noticeHtml, historyRow } from "./receivables.js";
 import { CHAT_SCOPES, MAIL_SCOPES } from "./graph.js";
-import { normTeam, mailPlan, address } from "./people.js";
-import { salesMail, leadersMail } from "./mail.js";
+import { normTeam, mailPlan, address, groupSales, addTeams } from "./people.js";
+import { salesMail, leadersMail, testNote, testSubject } from "./mail.js";
 import { parseSummary } from "./credit-model.js";
 import { dmy } from "./credit-labels.js";
 
@@ -77,12 +77,20 @@ export class SalesDesk {
     return this.current;
   }
 
-  /** Tên Salesman (trong báo cáo) ứng với người đang đăng nhập, theo current.json. */
-  myNames() {
+  /** Dòng của người đang đăng nhập trong current.json (tìm theo UPN, rồi theo ID). */
+  myEntry() {
     const s = this.current?.sales || {};
-    const mine = s[this.myUpn] || Object.values(s).find((x) => x.id && lc(x.id) === lc(this.me.id));
-    return mine?.salesmen || [];
+    return s[this.myUpn] || Object.values(s).find((x) => x.id && lc(x.id) === lc(this.me.id)) || null;
   }
+
+  /** Tên Salesman đứng tên chính người đang đăng nhập. */
+  ownNames() { return this.myEntry()?.salesmen || []; }
+
+  /** Tên Salesman của team (người nhận mình làm Quản lý, FD-12); rỗng nếu không quản lý ai. */
+  teamNames() { return this.myEntry()?.team || []; }
+
+  /** Tên Salesman người đang đăng nhập được thấy và ghi lý do: của mình và của team. */
+  myNames() { return [...new Set([...this.ownNames(), ...this.teamNames()])]; }
 
   /** Đọc sheet Receivables của một báo cáo, không đổi báo cáo đang mở để ghi. */
   async readReport(id) {
@@ -212,12 +220,7 @@ export class SalesDesk {
     const unmapped = names.filter((n) => !map[n]);
     if (unmapped.length) return { status: "unmapped", unmapped, names };
 
-    const sales = {};
-    for (const n of names) {
-      const m = map[n];
-      if (m.skip) continue;
-      (sales[lc(m.upn)] ||= { name: m.name, id: m.id, ...(m.mail ? { mail: m.mail } : {}), salesmen: [] }).salesmen.push(n);
-    }
+    const sales = addTeams(groupSales(names, map), await this.loadTeam());
     const upns = Object.keys(sales).sort();
     const prev = await this.reloadCurrent();
     if (upns.length) await this.g.invite(this.drive.id, lt.id, upns, "write");
@@ -269,8 +272,10 @@ export class SalesDesk {
   async notifyPlan() {
     const cur = await this.reloadCurrent();
     if (!cur?.report?.id) return null;
-    const others = Object.fromEntries(Object.entries(cur.sales || {}).filter(([u, s]) => !this.isMe(u, s)));
-    return { ...mailPlan(others, await this.loadTeam(), this.myUpn), skipped: Object.keys(cur.sales || {}).filter((u) => !others[u]) };
+    // quản lý không có khách đứng tên (chỉ thấy team) không nhận thư riêng; họ đã được CC thư của từng người trong team
+    const entries = Object.entries(cur.sales || {}).filter(([, s]) => s.salesmen?.length);
+    const others = Object.fromEntries(entries.filter(([u, s]) => !this.isMe(u, s)));
+    return { ...mailPlan(others, await this.loadTeam(), this.myUpn), skipped: entries.filter(([u]) => !others[u]).map(([u]) => u) };
   }
 
   /** Dữ liệu chung cho tin và thư của tuần đang mở: dòng khách (Receivables), số chính (Summary, có thể thiếu), kỳ báo cáo. */
@@ -291,6 +296,13 @@ export class SalesDesk {
     const s = cur.sales[p.upn] || Object.entries(cur.sales).find(([k]) => lc(k) === p.upn)?.[1];
     const mine = rowsForNames(ctx.rows, s.salesmen);
     return { s, mine, mail: salesMail(lang, { week: cur.week, range: ctx.range, name: p.name, rows: mine, url, by: ctx.by }) };
+  }
+
+  /** Thư tổng hợp của tuần đang mở; báo cáo thiếu sheet Summary thì báo lỗi. */
+  leadersMailFor(lang, url, cur, ctx) {
+    if (!ctx.summary) throw new CodedError("credit_layout", { sheet: "Summary" });
+    const top = [...ctx.rows].filter((r) => r.overdue > 0.5).sort((a, b) => b.overdue - a.overdue);
+    return leadersMail(lang, { week: cur.week, range: ctx.range, now: ctx.summary.now, last: ctx.summary.last, top, url, by: ctx.by });
   }
 
   /** Xem trước khi gửi: người nhận và thư mẫu của Sales đầu tiên. Không gửi gì. */
@@ -320,7 +332,6 @@ export class SalesDesk {
     await this.g.ready(MAIL_SCOPES);
     const plan = await this.notifyPlan();
     const ctx = await this.noticeContext(cur);
-    const { rows, summary, range, by } = ctx;
     const sent = [], mailedNow = [], failed = [];
     const attempt = async (upn, name, channel, fn) => {
       try {
@@ -346,9 +357,7 @@ export class SalesDesk {
     let leaders = false;
     if (plan.leaders) {
       leaders = await attempt("", "leaders", "mail", async () => {
-        if (!summary) throw new CodedError("credit_layout", { sheet: "Summary" });
-        const top = [...rows].filter((r) => r.overdue > 0.5).sort((a, b) => b.overdue - a.overdue);
-        const m = leadersMail(lang, { week: cur.week, range, now: summary.now, last: summary.last, top, url, by });
+        const m = this.leadersMailFor(lang, url, cur, ctx);
         await this.g.sendMail({ subject: m.subject, body: { contentType: "HTML", content: m.html },
           toRecipients: plan.leaders.to.map(address), ccRecipients: plan.leaders.cc.map(address) });
       });
@@ -361,5 +370,65 @@ export class SalesDesk {
     }
     this.current = cur;
     return { status: "ok", sent, mailed: mailedNow, leaders, skipped: plan.skipped, failed, missingManager: plan.missingManager };
+  }
+
+  /** Người có thể chọn làm người nhận Gửi thử: chính người bấm trước, rồi Head FIN, người nhận thư tổng hợp, quản lý, Sales của tuần đang mở. */
+  async testPeople() {
+    const team = await this.loadTeam();
+    const me = { upn: this.myUpn, id: this.me.id, name: this.me.displayName || this.myUpn, mail: this.me.mail, me: true };
+    const sales = Object.entries(this.current?.sales || {}).map(([upn, s]) => ({ upn: lc(upn), id: s.id, name: s.name || upn, mail: s.mail }));
+    const seen = new Set();
+    return [me, ...team.headFin, ...team.leaders, ...Object.values(team.managers), ...sales].filter((p) => {
+      const k = lc(p.upn);
+      if (!k || seen.has(k) || (!p.me && this.isMe(k, p))) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  /**
+   * Gửi thử (FD-11): soạn đúng các tin và thư như Gửi thông báo, nhưng mọi tin Teams và thư chỉ tới một người thử, không CC ai;
+   * tiêu đề có nhãn thử, đầu thư ghi bản thật gửi tới ai. Không ghi current.json, nên Gửi thật sau đó vẫn là lần gửi đầu.
+   * Người thử là chính người bấm thì bỏ qua Teams, vì Teams không mở chat 1-1 với chính mình.
+   */
+  async notifyTest(lang, url, person) {
+    const cur = await this.reloadCurrent();
+    if (!cur?.report?.id) return { status: "not_published" };
+    const target = { upn: lc(person.upn), id: person.id, name: person.name || person.upn, ...(person.mail ? { mail: person.mail } : {}) };
+    const teams = !this.isMe(target.upn, target) && !!target.id;
+    if (teams) await this.g.ready(CHAT_SCOPES);
+    await this.g.ready(MAIL_SCOPES);
+    const plan = await this.notifyPlan();
+    const ctx = await this.noticeContext(cur);
+    const failed = [];
+    let chats = 0, mails = 0, chat = null;
+    const attempt = async (name, channel, fn) => {
+      try {
+        await fn();
+        return true;
+      } catch (e) {
+        if (e.code === "consent_missing") throw e;
+        failed.push({ upn: target.upn, name, channel, message: String(e.message || e) });
+        return false;
+      }
+    };
+    const send = (subject, html) => this.g.sendMail({ subject: testSubject(lang, subject), body: { contentType: "HTML", content: html },
+      toRecipients: [address(target)], ccRecipients: [] });
+    for (const p of plan.sales) {
+      const { mine, mail: m } = this.salesMailFor(lang, url, cur, ctx, p);
+      if (teams && await attempt(p.name, "teams", async () => {
+        chat ||= await this.g.createChat(this.me.id, target.id);
+        await this.g.sendChat(chat.id, testNote(lang, p.to, null) + noticeHtml(lang, { week: cur.week, ...summaryFor(mine), url }));
+      })) chats += 1;
+      if (await attempt(p.name, "mail", () => send(m.subject, testNote(lang, p.to, p.cc) + m.html))) mails += 1;
+    }
+    let leaders = false;
+    if (plan.leaders) {
+      leaders = await attempt("leaders", "mail", async () => {
+        const m = this.leadersMailFor(lang, url, cur, ctx);
+        await send(m.subject, testNote(lang, plan.leaders.to, plan.leaders.cc) + m.html);
+      });
+    }
+    return { status: "ok", to: target, total: plan.sales.length, chats, mails, leaders, teams, failed };
   }
 }

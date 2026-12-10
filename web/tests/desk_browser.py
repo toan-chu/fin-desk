@@ -172,6 +172,23 @@ def notify(page, lang, width):
     leaders = mails[-1]
     assert (to(leaders, "toRecipients"), to(leaders, "ccRecipients")) == (["ceo@example.test"], ["headfin@example.test"]), leaders
     assert all("finance@example.test" not in to(m, "toRecipients") + to(m, "ccRecipients") for m in mails)
+    # Gửi thử (FD-11): mọi tin và thư chỉ tới người thử, không CC, có nhãn thử; số đã gửi thật không đổi
+    before = page.evaluate("[demo.count('send'), demo.mails().length]")
+    page.locator("#test-to").select_option("headfin@example.test")
+    control(page, "test").click()
+    expect(step).to_contain_text(("Đã gửi thử tới" if lang == "vi" else "Test sent to") + " Trưởng FIN mẫu")
+    after = page.evaluate("[demo.count('send'), demo.mails().length]")
+    assert after == [before[0] + 10, before[1] + 11], (before, after)
+    tag = "[Thử] " if lang == "vi" else "[Test] "
+    for m in page.evaluate("demo.mails()")[before[1]:]:
+        assert to(m, "toRecipients") == ["headfin@example.test"] and not m["ccRecipients"] and m["subject"].startswith(tag), m["subject"]
+    expect(step).to_contain_text("Teams 10/10 · " + ("Thư" if lang == "vi" else "Email") + " 10/10")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-11", "01_gui-thu-vi")
+    page.locator("#test-to").select_option("finance@example.test")
+    control(page, "test").click()
+    expect(step).to_contain_text("Không thử Teams" if lang == "vi" else "Teams not tested")
+    assert page.evaluate("[demo.count('send'), demo.mails().length]") == [after[0], after[1] + 11]
 
 
 def board(page, lang, width):
@@ -360,8 +377,23 @@ def finance(page, lang, width):
     expect(control(page, "notify")).to_be_enabled()
     assert page.evaluate("demo.count('invite')") == 1
     expect(page.locator(".reasons tbody tr").first).to_contain_text("C001")
+    # FD-12: quản lý (Trưởng nhóm Sales mẫu, không có khách) được ghi team = 4 Sales có sẵn + Em Phan vừa gán ở Phân quyền
+    lead = page.evaluate("demo.current().sales['salesleader@example.test']")
+    assert lead["salesmen"] == [] and lead["team"] == ["An Nguyen", "Binh Tran", "Chi Le", "Dung Ho", "Em Phan"], lead
 
     notify(page, lang, width)
+    # FD-12: đổi Quản lý sau khi mở → bước ② nhắc Mở lại, chưa Mở lại thì chưa gửi được; Mở lại thì team cập nhật
+    tab(page, "people")
+    page.locator('#pane-people [data-clear="demo5@example.test"]').click()
+    page.locator('#pane-people [data-act="save"]').click()
+    expect(page.locator(".people-status")).to_contain_text("Đã lưu" if lang == "vi" else "saved")
+    tab(page, "reasons")
+    expect(page.locator("[data-publish-changed]")).to_contain_text("Phân quyền đã đổi" if lang == "vi" else "Access changed")
+    expect(control(page, "notify")).to_be_disabled()
+    control(page, "publish").click()
+    expect(page.locator("[data-publish-changed]")).to_have_count(0)
+    expect(control(page, "notify")).to_be_enabled()
+    assert page.evaluate("demo.current().sales['salesleader@example.test'].team") == ["An Nguyen", "Binh Tran", "Chi Le", "Dung Ho"]
     person = page.locator('[data-sales="An Nguyen"]')
     if width >= 1100:
         person.click()
@@ -487,6 +519,47 @@ def sales(page, lang, width):
     expect(a.locator("textarea")).not_to_have_value("Thử tài khoản thiếu quyền")
 
 
+def lead(page, lang, width):
+    """FD-12: quản lý thấy khách của mình và team, chia theo Sales, ghi được lý do cho khách của team; không thấy khách ngoài team."""
+    open_demo(page, "role=lead")
+    language(page, lang)
+    expect(page.locator("#role")).to_have_text("Quản lý" if lang == "vi" else "Manager")
+    expect(page.locator(".so-body h2")).to_have_text("Khách của bạn và team" if lang == "vi" else "Your and your team's customers")
+    expect(page.locator(".so-team")).to_contain_text("An Nguyen, Binh Tran, Chi Le, Dung Ho")
+    expect(page.locator(".so-body .tile")).to_have_count(4)
+    if width > 760:
+        fits(page, f"Lead overview {lang} {width}")
+    check(page, f"Lead overview {lang} {width}")
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-12", "01_quan-ly-tong-quan-vi")
+    tab(page, "reasons")
+    page.locator('[data-reason="all"]').click()   # cả khách đã có lý do, để "không thấy" là do phân quyền chứ không do bộ lọc
+    team_row = row(page, "C005")             # Binh Tran, trong team
+    expect(team_row).to_be_visible()
+    expect(team_row.locator(".customer-meta")).to_contain_text("Binh Tran")
+    expect(row(page, "C003").locator(".customer-meta")).to_contain_text("Admin · Binh Tran")   # khách chung với người ngoài team vẫn thấy
+    expect(row(page, "C008")).to_have_count(0)   # Em Phan, ngoài team
+    expect(row(page, "C009")).to_have_count(0)   # Giang Lu, ngoài team
+    groups = page.locator(".sales-list" if width >= 1100 else ".sales-options")
+    if width >= 1100:
+        expect(page.locator(".by-sales")).to_be_visible()
+    else:
+        expect(page.locator(".sales-select")).to_be_visible()
+    for name in ("An Nguyen", "Binh Tran", "Chi Le", "Dung Ho"):
+        expect(groups.locator(f'[data-sales{"" if width >= 1100 else "-option"}="{name}"]')).to_have_count(1)
+    expect(groups.locator('[data-sales="Em Phan"], [data-sales-option="Em Phan"]')).to_have_count(0)
+    if width >= 1100:
+        expect(groups.locator('[data-sales="Binh Tran"] .num')).to_have_text(re.compile(r"^\d+/\d+$"))   # số đã ghi / quá hạn như vai FIN
+    page.locator('[data-reason="need"]').click()
+    check(page, f"Lead {lang} {width}", desktop=width > 760)
+    team_row.locator("textarea").fill("Quản lý ghi thay Binh")
+    team_row.locator("button").click()
+    expect(team_row.locator(".chip.good")).to_be_visible()
+    assert page.evaluate("demo.historyLength()") == 1
+    if width == 1280 and lang == "vi":
+        shot(page, "FD-12", "02_quan-ly-ghi-ly-do-vi")
+
+
 def states(page, lang):
     open_demo(page, "role=sales&tab=reasons&slow")
     expect(page.locator(".reason-empty .loader")).to_be_visible()
@@ -581,6 +654,7 @@ def main():
                 page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
                 finance(page, lang, width)
                 sales(page, lang, width)
+                lead(page, lang, width)
                 modules(page, lang, width)
                 assert outside == [], outside
                 assert errors == [], errors
@@ -591,7 +665,7 @@ def main():
         page = browser.new_page(viewport={"width": 1280, "height": 720})
         motion(page)
         page.close()
-        print("PASS: FIN 6 flows (access, preview, mail, overview) · Sales 6 flows · empty, complete, missing and fatal in both languages")
+        print("PASS: FIN 6 flows (access, preview, mail, test send, overview) · Sales 6 flows · Manager 6 flows · empty, complete, missing and fatal in both languages")
 
 
 if __name__ == "__main__":

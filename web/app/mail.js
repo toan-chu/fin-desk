@@ -14,6 +14,7 @@ const W = {
     leadSubject: "Credit Dashboard tuần {week}", leadIntro: "Số chính của công nợ tuần <b>{week}</b>{range}.",
     kpi: ["Tổng phải thu", "Quá hạn", "Nợ xấu (N3 + N4)", "Thu được tuần này"], last: "Tuần trước", now: "Tuần này",
     top: "5 khách quá hạn nhiều nhất", leadCta: "Mở Credit Dashboard trên fin-desk",
+    testTag: "[Thử]", testNote: "<b>Bản thử.</b> Bản thật gửi tới <b>{to}</b>{cc}.", testCc: ", CC {cc}",
   },
   en: {
     salesSubject: "Receivables {week}: {n} customer(s) need a late-payment reason", salesSubjectDone: "Your receivables for {week}",
@@ -24,6 +25,7 @@ const W = {
     leadSubject: "Credit dashboard {week}", leadIntro: "Key receivables figures for <b>{week}</b>{range}.",
     kpi: ["Total receivables", "Overdue", "Bad debt (N3 + N4)", "Collected this week"], last: "Last week", now: "This week",
     top: "5 largest overdue customers", leadCta: "Open the credit dashboard on fin-desk",
+    testTag: "[Test]", testNote: "<b>Test copy.</b> The real one goes to <b>{to}</b>{cc}.", testCc: ", CC {cc}",
   },
 };
 const fill = (s, p) => s.replace(/\{(\w+)\}/g, (_, k) => p[k] ?? "");
@@ -76,4 +78,18 @@ export function leadersMail(lang, { week, range, now, last, top, url, by }) {
     html: wrap("<p>" + fill(w.leadIntro, { week: esc(week), range: period(range) }) + "</p>" + kpi + tops + button(url, w.leadCta)
       + '<p style="color:#5d5470;font-size:12px">' + fill(w.sign, { by: esc(by) }) + "</p>"),
   };
+}
+
+/** Gửi thử (FD-11): tiêu đề có nhãn thử để người thử không lẫn với thư thật. */
+export const testSubject = (lang, subject) => (W[lang] || W.vi).testTag + " " + subject;
+
+/**
+ * Gửi thử (FD-11): dòng đầu thư và tin Teams nói đây là bản thử và bản thật gửi tới ai.
+ * to, cc: danh sách {name, upn}; cc rỗng hoặc null thì không ghi CC (tin Teams không có CC).
+ */
+export function testNote(lang, to, cc) {
+  const w = W[lang] || W.vi;
+  const names = (list) => list.map((p) => esc(p.name || p.upn)).join(", ");
+  return '<p style="margin:0 0 12px;padding:8px 12px;border:1px dashed #ed7d31;border-radius:8px;background:#fff6ee;color:#1d1430">'
+    + fill(w.testNote, { to: names(to) || "—", cc: cc?.length ? fill(w.testCc, { cc: names(cc) }) : "" }) + "</p>";
 }

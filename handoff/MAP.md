@@ -81,11 +81,14 @@ Tuần sau: động cơ đọc báo cáo tuần trước (lý do Sales, phần F
 ```
 FIN (tab Phân quyền) ─► nối tên Salesman ↔ tài khoản (salesmen.json), Head FIN, quản lý, người nhận thư tổng hợp (team.json)
 FIN (tab Lý do Sales)
-   ├─ "Mở cho Sales ghi lý do": cấp quyền sửa file tuần mới cho Sales có tên, thu quyền ở file tuần trước,
-   │                            ghi debtor/current.json (tuần đang mở, ID báo cáo, Sales nào ↔ tên nào)
+   ├─ "Mở cho Sales ghi lý do": cấp quyền sửa file tuần mới cho Sales có tên và quản lý của họ, thu quyền ở file tuần trước,
+   │                            ghi debtor/current.json (tuần đang mở, ID báo cáo, Sales nào ↔ tên nào,
+   │                            quản lý ↔ tên của team theo cột Quản lý, kể cả cấp dưới của cấp dưới; FD-12)
    └─ "Gửi thông báo" (FD-05): từ tài khoản người bấm, mỗi Sales một tin Teams 1-1 + một thư Outlook
                                (CC quản lý của Sales đó + Head FIN); một thư tổng hợp cho người nhận thư tổng hợp
-Sales mở web ─► debtor/current.json ─► báo cáo theo ID ─► chỉ dòng khách có tên mình
+       └─ "Gửi thử" (FD-11): cùng người nhận, cùng nội dung, nhưng mọi tin và thư chỉ tới một người thử, không CC,
+                             tiêu đề "[Thử]"; không ghi current.json
+Sales mở web ─► debtor/current.json ─► báo cáo theo ID ─► chỉ dòng khách có tên mình (quản lý: thêm tên của team)
    └─ Lưu lý do: Graph Excel API ghi một ô "Reason for late payment" + thêm dòng vào bảng ReasonHistory (sheet Reason History)
 CEO, FIN, user ─► thấy và sửa mọi dòng của tuần đang mở; tuần trước khoá
 Chạy lại tuần ─► pipeline.py chép sheet Reason History từ báo cáo cũ sang báo cáo mới

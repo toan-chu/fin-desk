@@ -1,14 +1,15 @@
 // Trang thử FD-04 → FD-07, không tải MSAL và không gọi SharePoint thật. Mọi tên, số là bịa.
 // ?role=fin|sales · ?tab=run|overview|reasons|people · ?prepared (đủ tên đã nối) · ?published (đã mở cho Sales) · ?noteam (chưa có team.json)
-// ?unpublished (vai Sales khi chưa có tuần nào mở)
+// ?unpublished (vai Sales khi chưa có tuần nào mở) · ?role=lead (Trưởng nhóm Sales mẫu: quản lý của 4 Sales đầu, không có khách đứng tên)
 // ?modules=incentive,pnl|none (FIN mở được thư mục tab lớn nào; mặc định cả hai) · ?modulesFail (kiểm quyền PnL lỗi mạng)
 import { start } from "../app/main.js";
 import { SalesDesk } from "../app/sales.js";
 import { CFG, HEADER, TOOL, fakeSharePoint, sample } from "./fixtures.mjs";
 import { demoSheets } from "./demo-credit.mjs";
+import { addTeams } from "../app/people.js";
 
 const args = new URLSearchParams(location.search);
-const all = args.get("role") !== "sales";
+const all = !["sales", "lead"].includes(args.get("role"));
 const demo = fakeSharePoint({ canReadMaster: all });
 const SITE = { ...CFG, sharepoint: { ...CFG.sharepoint, incentive: { workspace: "Fin/IncentiveCalculation" }, pnl: { workspace: "Fin/PnL" } } };
 // quyền thư mục tab lớn: thư mục chỉ "thấy được" với FIN được cấp; Sales mở ra 404 như SharePoint thật
@@ -45,7 +46,7 @@ const staff = [
   { id: "lead-demo", displayName: "Trưởng nhóm Sales mẫu", userPrincipalName: "salesleader@example.test" },
   { id: "mia-demo", displayName: "Mia | Demo", userPrincipalName: "mia.minh@example.test" },   // cùng tên gọi "minh", không phải Sales
 ];
-const user = all ? finance : users[0];
+const user = all ? finance : args.get("role") === "lead" ? staff[2] : users[0];
 const idx = (key) => HEADER.indexOf(key);
 const setValue = (row, header, value) => { row[idx(header)] = value; };
 const rows = sample();
@@ -89,20 +90,20 @@ if (all && !args.has("prepared")) {
   delete savedMap[names.at(-1)];
 }
 demo.putJson(TOOL + "/salesmen.json", { names: savedMap });
-const seededSales = Object.fromEntries(users.map((u) => [u.userPrincipalName, {
+const who = (u) => ({ upn: u.userPrincipalName, id: u.id, name: u.displayName });
+const teamSeed = args.has("noteam") ? null : { headFin: [who(staff[0])], leaders: [who(staff[1])],
+  managers: Object.fromEntries(users.slice(0, 4).map((u) => [u.userPrincipalName, who(staff[2])])) };
+// tuần đã mở sẵn: dựng như nút Mở cho Sales (quản lý nhận thêm team, FD-12)
+const seededSales = addTeams(Object.fromEntries(users.map((u) => [u.userPrincipalName, {
   id: u.id, name: u.displayName, salesmen: [u.report],
-}]));
+}])), teamSeed);
 if ((!all && !args.has("unpublished")) || args.has("published")) {
   demo.putJson(currentPath, {
     week, report: { id: reportId, name: reportName }, published: now().toISOString(),
     sales: seededSales, notified: {},
   });
 }
-const who = (u) => ({ upn: u.userPrincipalName, id: u.id, name: u.displayName });
-if (!args.has("noteam")) {
-  demo.putJson(TOOL + "/team.json", { headFin: [who(staff[0])], leaders: [who(staff[1])],
-    managers: Object.fromEntries(users.slice(0, 4).map((u) => [u.userPrincipalName, who(staff[2])])) });
-}
+if (teamSeed) demo.putJson(TOOL + "/team.json", teamSeed);
 demo.g.users = async () => [...users, ...staff, finance];
 const sendChat = demo.g.sendChat;
 const sendMail = demo.g.sendMail;
@@ -174,6 +175,7 @@ window.demo = {
   noMailConsent: (value) => { noConsent = value; },
   mails: () => demo.log.filter(([key]) => key === "mail").map(([, m]) => m),
   team: () => demo.readJson(TOOL + "/team.json"),
+  current: () => demo.readJson(currentPath),
   salesmen: () => demo.readJson(TOOL + "/salesmen.json"),
   deny: (value) => { forbidWrite = value; },
   setReason(code, reason) {

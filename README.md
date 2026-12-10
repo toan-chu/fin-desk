@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python%203.12-Pyodide-4d148c?style=for-the-badge&logo=python&logoColor=white)](#)
 [![Hạ tầng](https://img.shields.io/badge/SharePoint%20%2B%20GitHub%20Pages-0078D4?style=for-the-badge)](#)
 [![Nền tảng](https://img.shields.io/badge/trình%20duyệt-web-ff6200?style=for-the-badge)](#)
-[![Phép thử](https://img.shields.io/badge/phép%20thử-176%20đạt-2ea043?style=for-the-badge)](#-hỏng-thì-làm-gì)
+[![Phép thử](https://img.shields.io/badge/phép%20thử-181%20đạt-2ea043?style=for-the-badge)](#-hỏng-thì-làm-gì)
 
 > **Bàn làm việc trên web của phòng Tài chính Trustana Việt Nam: chạy báo cáo công nợ tuần mà không phụ thuộc máy tính của ai.**
 > FIN thả 6 file MISA/SMS vào thư mục `debtor/` trên SharePoint -> bấm Chạy trên web, tính ngay trong trình duyệt -> báo cáo Excel nằm ở `debtor/`, file gốc tự cất vào `raw/<tuần>/`.
@@ -17,6 +17,7 @@
 |---|---|---|
 | 👩‍💼 FIN | Mỗi tuần thả 6 file vào `debtor/`, bấm Chạy tuần mới; mở tuần cho Sales và bấm Gửi thông báo (tin Teams + thư từ hộp thư của chính mình); khai Phân quyền một lần | Không |
 | 🧑‍💼 Sales | Mở web: xem tổng nợ, khách nợ lâu, hoá đơn sắp đến hạn của mình; ghi lý do trễ hạn | Không |
+| 🧑‍🤝‍🧑 Quản lý Sales | Như Sales, cộng khách của những người nhận mình làm Quản lý (tab Phân quyền); ghi lý do thay được | Không |
 | 👔 CEO | Xem tab Credit Dashboard; nhận thư tổng hợp mỗi tuần | Không |
 | 🧑‍🔧 IT (user) | Quản lý app Entra `fin-desk` (kể cả quyền `Mail.Send`), quyền thư mục SharePoint | Không |
 | 🛠️ Người bảo trì | Sửa code, chạy phép thử, đẩy lên `main` | Có |
@@ -65,8 +66,8 @@ rồi mở `http://localhost:5500/`. `_site/` là bản dựng, không đưa lê
 4. Thiếu file thì web báo thiếu file nào và không dời gì; thả nốt file rồi bấm lại.
 5. Muốn chạy lại một tuần (ví dụ vừa sửa credit term): chọn tuần trong ô bên dưới rồi bấm **Chạy lại tuần**. Báo cáo của tuần đó được ghi đè, lý do đã ghi được giữ.
 6. Xong việc, Di chuyển (Move, không Copy) báo cáo ra `WeeklyDebtReport/` như các năm trước.
-7. Lần đầu (và khi có Sales mới): tab **Phân quyền**, bấm vào ô tài khoản của từng tên còn trống: người có email trùng tên gọi đứng đầu, gắn nhãn "Trùng tên gọi", chọn đúng người (tên không phải Sales thì chọn Bỏ qua), chọn quản lý của từng Sales, Head FIN và người nhận thư tổng hợp, bấm **Lưu phân quyền**.
-8. Tab **Lý do Sales**: bấm **Mở cho Sales**, bấm **Xem trước** để xem ai nhận, ai được CC và thư mẫu, rồi bấm **Gửi**. Mỗi Sales nhận một tin Teams và một thư (CC quản lý + Head FIN); người nhận thư tổng hợp nhận một thư số chính.
+7. Lần đầu (và khi có Sales mới): tab **Phân quyền**, bấm vào ô tài khoản của từng tên còn trống: người có email trùng tên gọi đứng đầu, gắn nhãn "Trùng tên gọi", chọn đúng người (tên không phải Sales thì chọn Bỏ qua), chọn quản lý của từng Sales, Head FIN và người nhận thư tổng hợp, bấm **Lưu phân quyền**. Quản lý thấy và ghi lý do được cho khách của mình và của mọi người nhận họ làm quản lý; người không ai nhận làm quản lý chỉ thấy khách của mình. Đổi Quản lý sau khi đã mở tuần thì bước ② ở tab Lý do Sales nhắc bấm **Mở lại**.
+8. Tab **Lý do Sales**: bấm **Mở cho Sales**, bấm **Xem trước** để xem ai nhận, ai được CC và thư mẫu, rồi bấm **Gửi**. Muốn thử trước mà không làm phiền ai: chọn một người ở ô **Gửi thử tới** (mặc định là chính bạn) rồi bấm **Gửi thử**; người đó nhận đủ các tin và thư, có chữ "[Thử]" và dòng ghi bản thật gửi tới ai, không ai khác nhận gì. Chọn chính mình thì chỉ nhận thư, vì Teams không chat được với chính mình. Mỗi Sales nhận một tin Teams và một thư (CC quản lý + Head FIN); người nhận thư tổng hợp nhận một thư số chính.
 9. Tab **Credit Dashboard**: chọn tuần ở ô tuần. Thanh lọc trên cùng (tìm khách, Sales, nhóm rủi ro, tuổi nợ) áp cho mọi mục trừ Phải trả; bấm một tuổi nợ hay nhóm rủi ro trên biểu đồ cũng là lọc. Bấm tên một Sales để mở trang riêng của người đó. Mỗi thẻ có nút đổi kiểu xem (Vòng / Cột / Bảng). **In / Lưu PDF** in đủ 6 mục theo bộ lọc đang chọn; muốn lưu PDF thì chọn "Lưu dưới dạng PDF" trong hộp in. 8 ô số đầu trang luôn là số cả công ty.
 10. Tab lớn **Incentive** và **PnL** ở đầu trang chỉ hiện với người mở được thư mục `Finance/ManagementAccounting/IncentiveCalculation` và `Finance/ManagementAccounting/PnL` trên SharePoint; muốn ai thấy thì cấp quyền thư mục cho người đó. Hai tab này chưa có nội dung.
 

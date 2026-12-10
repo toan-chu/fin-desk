@@ -85,3 +85,48 @@ export function mailPlan(sales, team, me) {
   return { sales: each, leaders: to.length ? { to, cc: uniq(t.headFin, [self, ...to.map((p) => p.upn)]) } : null,
     missingManager: each.filter((x) => !x.manager).map((x) => x.name), headFin: t.headFin.length };
 }
+
+/** Gom tên Salesman đã nối theo tài khoản, như lúc Mở cho Sales: {upn: {name, id, mail?, salesmen}}. Tên bỏ qua hoặc chưa nối thì không có. */
+export function groupSales(names, map) {
+  const sales = {};
+  for (const n of names) {
+    const m = map?.[n];
+    if (!m?.upn || m.skip) continue;
+    (sales[lc(m.upn)] ||= { name: m.name, id: m.id, ...(m.mail ? { mail: m.mail } : {}), salesmen: [] }).salesmen.push(n);
+  }
+  return sales;
+}
+
+/**
+ * Quản lý thấy và ghi lý do cho khách của team (FD-12). Theo cột Quản lý (team.json managers), mỗi quản lý nhận thêm `team`:
+ * tên Salesman của mọi người dưới quyền, kể cả cấp dưới của cấp dưới, trừ tên đã là của chính họ.
+ * Quản lý không có khách nào đứng tên vẫn được thêm (salesmen rỗng) để được cấp quyền sửa file và thấy team.
+ * Trả về bản mới của sales, không sửa bản truyền vào.
+ */
+export function addTeams(sales, team) {
+  const managers = normTeam(team).managers;
+  const out = Object.fromEntries(Object.entries(sales || {}).map(([k, v]) => [lc(k), { ...v, salesmen: [...(v.salesmen || [])] }]));
+  const below = {}, who = {};
+  for (const [sub, mgr] of Object.entries(managers)) {
+    if (mgr.upn === sub) continue;
+    (below[mgr.upn] ||= []).push(sub);
+    who[mgr.upn] = mgr;
+  }
+  for (const [boss, subs] of Object.entries(below)) {
+    const seen = new Set([boss]), names = new Set(), stack = [...subs];
+    while (stack.length) {
+      const u = stack.pop();
+      if (seen.has(u)) continue;
+      seen.add(u);
+      for (const n of out[u]?.salesmen || []) names.add(n);
+      stack.push(...(below[u] || []));
+    }
+    const own = new Set(out[boss]?.salesmen || []);
+    const list = [...names].filter((n) => !own.has(n)).sort((a, b) => a.localeCompare(b, "vi"));
+    if (!list.length) continue;
+    const p = who[boss];
+    out[boss] ||= { name: p.name, id: p.id, ...(p.mail ? { mail: p.mail } : {}), salesmen: [] };
+    out[boss].team = list;
+  }
+  return out;
+}

@@ -8,25 +8,25 @@ import { escapeHtml as esc, format, loader } from "./view-controls.js";
 const DUE_DAYS = 14;
 const T = {
   vi: {
-    title: "Khách của bạn", period: "Tuần {week} · kỳ {range}", loading: "Đang đọc báo cáo tuần…",
+    title: "Khách của bạn", titleTeam: "Khách của bạn và team", team: "Team: {names}", period: "Tuần {week} · kỳ {range}", loading: "Đang đọc báo cáo tuần…",
     notOpen: "Chưa có tuần nào mở cho Sales. Khi FIN mở tuần mới, số của bạn hiện ở đây.",
     noCustomers: "Báo cáo tuần {week} không có khách nào ghi tên bạn.", error: "Không đọc được báo cáo: {detail}",
-    total: "Tổng nợ khách của bạn", overdue: "Quá hạn", due: "Sắp đến hạn {n} ngày", need: "Khách cần lý do",
+    total: "Tổng nợ khách của bạn", totalTeam: "Tổng nợ của bạn và team", overdue: "Quá hạn", due: "Sắp đến hạn {n} ngày", need: "Khách cần lý do",
     customers: "{n} khách", ofTotal: "{p} tổng nợ", invoices: "{n} hoá đơn", needSub: "quá hạn, chưa ghi lý do tuần này", allDone: "Đã đủ lý do",
     write: "Ghi lý do cho {n} khách", vsLast: "so với tuần trước", noLast: "chưa có số tuần trước",
-    aging: "Tuổi nợ khách của bạn", longest: "Nợ lâu nhất", longestSub: "Xếp theo số ngày quá hạn của hoá đơn cũ nhất",
+    aging: "Tuổi nợ khách của bạn", agingTeam: "Tuổi nợ của bạn và team", longest: "Nợ lâu nhất", longestSub: "Xếp theo số ngày quá hạn của hoá đơn cũ nhất",
     soon: "Sắp đến hạn", soonSub: "Hoá đơn có hạn trong {n} ngày sau ngày chốt {date}", noOverdue: "Không có khách quá hạn.", noSoon: "Không có hoá đơn nào sắp đến hạn.",
     cols: { customer: "Khách hàng", days: "Quá hạn lâu nhất", overdue: "Tiền quá hạn", reason: "Lý do", due: "Hạn", invoice: "Hoá đơn", amount: "Số tiền", left: "Còn" },
     daysN: "{n} ngày", leftN: "{n} ngày", missing: "Chưa có lý do", has: "Đã có lý do",
   },
   en: {
-    title: "Your customers", period: "Week {week} · period {range}", loading: "Reading the weekly report…",
+    title: "Your customers", titleTeam: "Your and your team's customers", team: "Team: {names}", period: "Week {week} · period {range}", loading: "Reading the weekly report…",
     notOpen: "No week is open for Sales yet. Your figures appear here once FIN opens the new week.",
     noCustomers: "The {week} report has no customers under your name.", error: "Could not read the report: {detail}",
-    total: "Your customers owe", overdue: "Overdue", due: "Due in the next {n} days", need: "Customers needing a reason",
+    total: "Your customers owe", totalTeam: "You and your team are owed", overdue: "Overdue", due: "Due in the next {n} days", need: "Customers needing a reason",
     customers: "{n} customer(s)", ofTotal: "{p} of the balance", invoices: "{n} invoice(s)", needSub: "overdue, no reason this week", allDone: "All reasons in",
     write: "Enter reasons for {n} customer(s)", vsLast: "vs last week", noLast: "no figure for last week",
-    aging: "Ageing of your customers", longest: "Longest overdue", longestSub: "By days overdue of the oldest invoice",
+    aging: "Ageing of your customers", agingTeam: "Ageing for you and your team", longest: "Longest overdue", longestSub: "By days overdue of the oldest invoice",
     soon: "Coming due", soonSub: "Invoices due within {n} days after the cut-off {date}", noOverdue: "No overdue customers.", noSoon: "No invoices coming due.",
     cols: { customer: "Customer", days: "Longest overdue", overdue: "Overdue", reason: "Reason", due: "Due", invoice: "Invoice", amount: "Amount", left: "In" },
     daysN: "{n} days", leftN: "{n} days", missing: "No reason yet", has: "Reason given",
@@ -62,21 +62,23 @@ export function createSalesOverviewView(root, sales, { getLang, onOpenReasons })
     const tile = (cls, label, value, sub) => '<div class="card tile ' + cls + '"><span class="tile-label">' + esc(label) + '</span><strong class="tile-value">'
       + esc(value) + '</strong><span class="tile-sub">' + sub + "</span></div>";
     const need = tot.needReason;
-    const head = '<header class="so-head"><h2>' + esc(t("title")) + '</h2><span class="muted">' + esc(t("period", { week, range })) + "</span>"
+    const team = sales.teamNames(), lead = team.length > 0;   // quản lý: khách của mình và của team (FD-12)
+    const head = '<header class="so-head"><h2>' + esc(t(lead ? "titleTeam" : "title")) + '</h2><span class="muted">' + esc(t("period", { week, range })) + "</span>"
+      + (lead ? '<span class="muted so-team">' + esc(t("team", { names: team.join(", ") })) + "</span>" : "")
       + '<span class="sp"></span>' + (need ? '<button type="button" class="next" data-action="reasons">' + esc(t("write", { n: need })) + "</button>"
         : '<span class="chip good">✓ ' + esc(t("allDone")) + "</span>") + "</header>";
     const tiles = '<section class="ov-tiles four">'
-      + tile("", t("total"), m(tot.total), esc(t("customers", { n: tot.customers })) + " · " + delta(tot.total, tot.lastTotal))
+      + tile("", t(lead ? "totalTeam" : "total"), m(tot.total), esc(t("customers", { n: tot.customers })) + " · " + delta(tot.total, tot.lastTotal))
       + tile("bad", t("overdue"), m(tot.overdue), esc(t("ofTotal", { p: pct(tot.overdue, tot.total, lang()) })) + " · " + delta(tot.overdue, tot.lastOverdue))
       + tile("amber", t("due", { n: DUE_DAYS }), m(soonSum), esc(t("invoices", { n: soon.length })))
       + tile(need ? "amber" : "good", t("need"), String(need), esc(need ? t("needSub") : t("allDone")))
       + "</section>";
     const parts = tot.b.map((v, i) => ({ label: L.buckets[i], value: v, color: AGE_COLORS[i], dark: i >= 4 }));
-    const aging = '<section class="card ov-card"><header><h3>' + esc(t("aging")) + "</h3></header>" + segmentBar(parts, lang()) + legend(parts, lang()) + "</section>";
+    const aging = '<section class="card ov-card"><header><h3>' + esc(t(lead ? "agingTeam" : "aging")) + "</h3></header>" + segmentBar(parts, lang()) + legend(parts, lang()) + "</section>";
     const longest = longestOverdue(mine, 10);
     const lt = longest.length ? '<div class="table-wrap scroll"><table class="ov-table"><thead><tr><th>' + esc(t("cols.customer")) + '</th><th class="num">'
       + esc(t("cols.days")) + '</th><th class="num">' + esc(t("cols.overdue")) + "</th><th>" + esc(t("cols.reason")) + "</th></tr></thead><tbody>"
-      + longest.map((x) => "<tr><td><b>" + esc(x.name) + "</b><small>" + esc(x.code + " · " + L.buckets[x.oldest]) + '</small></td><td class="num">'
+      + longest.map((x) => "<tr><td><b>" + esc(x.name) + "</b><small>" + esc([x.code, L.buckets[x.oldest], ...(lead ? x.salesmen : [])].join(" · ")) + '</small></td><td class="num">'
         + esc(x.maxDays != null ? t("daysN", { n: x.maxDays }) : L.buckets[x.oldest]) + '</td><td class="num">' + esc(m(x.overdue)) + "</td><td>"
         + (needsReason(x) ? '<span class="chip amber">' + esc(t("missing")) + "</span>" : '<span class="so-reason">' + esc(x.reason) + "</span>") + "</td></tr>").join("")
       + "</tbody></table></div>" : '<p class="muted">' + esc(t("noOverdue")) + "</p>";

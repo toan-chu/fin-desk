@@ -49,6 +49,8 @@ const keyOf = (row) => JSON.stringify([row.code, row.row]);
 
 export function createReasonsView(root, sales, { getLang, pageUrl, onError, onReady, onOpenPeople }) {
   const all = sales.role === "all";
+  // chia theo Sales khi thấy khách của nhiều người: vai Toàn bộ, hoặc quản lý thấy cả team (FD-12)
+  const grouped = () => all || sales.teamNames().length > 0;
   const locale = () => getLang() === "vi" ? "vi-VN" : "en-GB";
   const money = (n) => Math.round(n).toLocaleString(locale());
   const t = (key, params) => format(labels[getLang()][key], params);
@@ -119,7 +121,7 @@ export function createReasonsView(root, sales, { getLang, pageUrl, onError, onRe
     if (translate) {
       updateLabels(node);
       $row(".customer strong").textContent = data.name;
-      $row(".customer-meta").textContent = [data.code, ...(all ? data.salesmen : [])].join(" · ");
+      $row(".customer-meta").textContent = [data.code, ...(grouped() ? data.salesmen : [])].join(" · ");
       $row(".balance strong").textContent = money(data.overdue);
       $row(".balance strong").classList.toggle("overdue", data.overdue > 0);
       $row(".total-value").textContent = money(data.total);
@@ -174,7 +176,7 @@ export function createReasonsView(root, sales, { getLang, pageUrl, onError, onRe
     const count = $(".filter-count");
     count.textContent = visible.length + "/" + rows.size;
     count.setAttribute("aria-label", t("counts", { n: visible.length, total: rows.size }));
-    if (!all) return;
+    if (!grouped()) return;
     for (const btn of $(".sales-list").querySelectorAll("button")) {
       const own = btn.dataset.sales ? entries.filter(({ data }) => data.salesmen.includes(btn.dataset.sales)) : entries;
       const { complete, total } = progress(own);
@@ -190,7 +192,7 @@ export function createReasonsView(root, sales, { getLang, pageUrl, onError, onRe
   }
 
   function renderGroups() {
-    if (!all) return;
+    if (!grouped()) return;
     const names = [...new Set([...rows.values()].flatMap(({ data }) => data.salesmen))].sort((a, b) => a.localeCompare(b, locale()));
     if (!names.includes(filters.sales)) filters.sales = "";
     const groups = [["", t("all")], ...names.map((n) => [n, n])];
@@ -202,8 +204,8 @@ export function createReasonsView(root, sales, { getLang, pageUrl, onError, onRe
 
   function showListState() {
     const haveRows = !loading && rows.size > 0;
-    $(".by-sales").hidden = !all || !haveRows;
-    $(".sales-select").hidden = !all || !haveRows;
+    $(".by-sales").hidden = !grouped() || !haveRows;
+    $(".sales-select").hidden = !grouped() || !haveRows;
     $(".reason-filters").hidden = !haveRows;
     $(".reason-filters .clear").hidden = !visible.length;
     $(".reasons-scroll").hidden = !haveRows || !visible.length;

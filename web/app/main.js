@@ -19,7 +19,7 @@ const T = {
     tabRun: "Chạy tuần", tabOverview: "Tổng quan", tabOverviewFull: "Credit Dashboard",
     modules: { debtor: "Công nợ", incentive: "Incentive", pnl: "PnL" }, modulesNav: "Mảng việc",
     moduleEmpty: "Chưa có nội dung. Tab này chỉ hiện với người mở được thư mục {path} trên SharePoint.", tabReasons: "Lý do Sales", tabReasonsSales: "Lý do trễ hạn", tabPeople: "Phân quyền", signin: "Đăng nhập bằng Microsoft", signout: "Đăng xuất",
-    language: "Ngôn ngữ", tabs: "Công nợ tuần", fullRole: "Toàn bộ", salesRole: "Sales",
+    language: "Ngôn ngữ", tabs: "Công nợ tuần", fullRole: "Toàn bộ", salesRole: "Sales", leadRole: "Quản lý",
     signinHint: "Đăng nhập bằng tài khoản Microsoft của công ty để xem báo cáo công nợ tuần.",
     loadingSession: "Đang kiểm tra đăng nhập…", loadingDesk: "Đang đọc quyền và tuần đã mở…", loadingFiles: "Đang đọc thư mục SharePoint…",
     runTabHint: "Chạy xong, sang Lý do Sales để mở báo cáo tuần cho Sales và gửi tin Teams kèm thư.",
@@ -56,7 +56,7 @@ const T = {
     tabRun: "Run week", tabOverview: "Overview", tabOverviewFull: "Credit Dashboard",
     modules: { debtor: "Receivables", incentive: "Incentive", pnl: "PnL" }, modulesNav: "Work areas",
     moduleEmpty: "No content yet. This tab only shows for people who can open the {path} folder on SharePoint.", tabReasons: "Sales reasons", tabReasonsSales: "Late-payment reasons", tabPeople: "Access", signin: "Sign in with Microsoft", signout: "Sign out",
-    language: "Language", tabs: "Weekly receivables", fullRole: "Full access", salesRole: "Sales",
+    language: "Language", tabs: "Weekly receivables", fullRole: "Full access", salesRole: "Sales", leadRole: "Manager",
     signinHint: "Sign in with your company Microsoft account to view the weekly receivables report.",
     loadingSession: "Checking your sign-in…", loadingDesk: "Reading access and the open week…", loadingFiles: "Reading the SharePoint folder…",
     runTabHint: "After running the week, go to Sales reasons to open the report for Sales and send Teams messages and emails.",
@@ -126,7 +126,7 @@ function renderStatic() {
   $("#lang").setAttribute("aria-label", t("language"));
   $("#tabs").setAttribute("aria-label", t("tabs"));
   $("#week").setAttribute("aria-label", t("rerun"));
-  $("#role").textContent = t(sales?.role === "all" ? "fullRole" : "salesRole");
+  $("#role").textContent = t(sales?.role === "all" ? "fullRole" : sales?.teamNames().length ? "leadRole" : "salesRole");
   $('[data-tab="reasons"]').textContent = t(sales && sales.role !== "all" ? "tabReasonsSales" : "tabReasons");
   $('[data-tab="overview"]').textContent = t(sales?.role === "all" ? "tabOverviewFull" : "tabOverview");
   $("#modules").setAttribute("aria-label", t("modulesNav"));

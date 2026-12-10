@@ -1,7 +1,7 @@
 // Phép thử phân quyền (gợi ý nối tên, người nhận thư), soạn thư Outlook và căn vùng Excel về ô A1. Dữ liệu tự bịa.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggestLinks, givenNameMatches, normTeam, mailPlan, address } from "../app/people.js";
+import { suggestLinks, givenNameMatches, normTeam, mailPlan, address, groupSales, addTeams } from "../app/people.js";
 import { salesMail, leadersMail } from "../app/mail.js";
 import { alignA1 } from "../app/workbook.js";
 
@@ -111,4 +111,24 @@ test("vùng Excel căn về ô A1 theo địa chỉ Graph trả về", () => {
   assert.deepEqual(alignA1("'Đánh giá'!A1:B1", [["x", "y"]]), [["x", "y"]]);
   assert.deepEqual(alignA1("Sheet1!$AA$2", [[9]]), [[], [...new Array(26).fill(""), 9]]);
   assert.deepEqual(alignA1(undefined, [[1]]), [[1]]);
+});
+
+test("quản lý thấy team: cấp dưới của cấp dưới cũng tính, không lặp tên của chính mình, quản lý không có khách vẫn được thêm", () => {
+  const map = { "Ethan Ly": { upn: "Ethan@x.test", id: "e", name: "Ethan" }, "Jenny Vo": { upn: "jenny@x.test", id: "j", name: "Jenny" },
+    "Kim Do": { upn: "kim@x.test", id: "k", name: "Kim" }, "Monica Tran": { upn: "monica@x.test", id: "m", name: "Monica" },
+    "Hanna Le": { upn: "hanna@x.test", id: "h", name: "Hanna" }, Admin: { skip: true } };
+  const sales = groupSales(["Admin", "Ethan Ly", "Hanna Le", "Jenny Vo", "Kim Do", "Monica Tran"], map);
+  assert.deepEqual(Object.keys(sales), ["ethan@x.test", "hanna@x.test", "jenny@x.test", "kim@x.test", "monica@x.test"]);
+  const M = { upn: "monica@x.test", id: "m", name: "Monica" }, CEO = { upn: "ceo@x.test", id: "c", name: "CEO", mail: "ceo.mail@x.test" };
+  const out = addTeams(sales, { managers: { "ethan@x.test": M, "jenny@x.test": M, "kim@x.test": { upn: "jenny@x.test", id: "j" },
+    "monica@x.test": CEO, "hanna@x.test": { upn: "hanna@x.test" } } });
+  assert.deepEqual(out["monica@x.test"].team, ["Ethan Ly", "Jenny Vo", "Kim Do"]);      // Kim dưới Jenny dưới Monica
+  assert.deepEqual(out["jenny@x.test"].team, ["Kim Do"]);
+  assert.deepEqual(out["ceo@x.test"], { name: "CEO", id: "c", mail: "ceo.mail@x.test", salesmen: [], team: ["Ethan Ly", "Jenny Vo", "Kim Do", "Monica Tran"] });
+  assert.equal(out["hanna@x.test"].team, undefined);                                      // tự làm quản lý của mình: bỏ qua
+  assert.equal(out["ethan@x.test"].team, undefined);
+  assert.equal(sales["monica@x.test"].team, undefined);                                   // không sửa bản truyền vào
+  const loop = addTeams({ "a@x.test": { salesmen: ["A"] }, "b@x.test": { salesmen: ["B", "A"] } },
+    { managers: { "a@x.test": { upn: "b@x.test" }, "b@x.test": { upn: "a@x.test" } } });
+  assert.deepEqual([loop["a@x.test"].team, loop["b@x.test"].team], [["B"], undefined]);   // vòng lặp không treo; tên chung không lặp
 });

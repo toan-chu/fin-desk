@@ -1,4 +1,4 @@
-Cập nhật: 2026-12-10 11:01 UTC+7 - bởi claude
+Cập nhật: 2026-12-10 12:48 UTC+7 - bởi claude
 
 ## Việc đang mở
 FD-03 - người làm claude - đang-làm - vòng 1/2 - Sales ghi lý do trên web (code xong, còn thử thật cấp quyền và Teams)
@@ -6,8 +6,13 @@ FD-05 - người làm claude - chờ-soát - vòng 1/2 - Phân quyền + thư Ou
 FD-07 - người làm claude - chờ-soát - vòng 1/2 - tab Tổng quan cho Sales; chờ một Sales đăng nhập thật
 FD-08 - người làm claude - chờ-soát - vòng 1/2 - Credit Dashboard đủ như bản cũ; W49 thật khớp số, chờ user test tay
 FD-09 - người làm claude - chờ-soát - vòng 1/2 - tab lớn Công nợ / Incentive / PnL theo quyền thư mục; còn thư mục PnL
+FD-10 - người làm claude - chờ-soát - vòng 1/2 - mũi tên mọi ô chọn đứng yên, giống nhau
+FD-11 - người làm claude - chờ-soát - vòng 1/2 - Gửi thử: mọi tin và thư về một người thử; chờ user thử trên trang thật
+FD-12 - người làm claude - chờ-soát - vòng 1/2 - quản lý thấy và ghi lý do cho khách của team; chờ FIN Mở lại và Monica thử
 
 ## Hôm qua
+- 10/12 chiều: user chốt quản lý thấy và ghi được lý do cho team ("Làm, ghi được"). FD-12 xong code, chờ-soát; Node 59/59, `desk_browser.py` đạt (thêm vai quản lý). Sau khi push, FIN phải bấm Mở lại ở bước ② để current.json có team.
+- 10/12 trưa: user nối xong tên Sales trên trang thật. FD-10 (mũi tên ô chọn) và FD-11 (Gửi thử) xong code, chờ-soát; Node 56/56, `desk_browser.py` đạt. User hỏi quản lý thấy gì: hiện quản lý chỉ thấy khách của mình, cột Quản lý chỉ dùng để CC thư (xem mục Đang treo).
 - 10/12: FD-08 và FD-09 xong code, sang chờ-soát. Node 54/54, pytest 122 (23 bỏ qua), `desk_browser.py` đạt (vi/en × 1280, 1440, 375; Tổng quan vừa 1280×720). Làm hỏng thử 3 chỗ đều đỏ. W49 thật chỉ đọc: 67/67 khách, ô số khớp bảng, tổng 12 Sales khớp tổng phải thu. Tài khoản user thấy tab Incentive (thư mục đã có), chưa thấy PnL. Chưa commit.
 - 09/12: user chốt mô hình công nợ tuần trên web (FIN thả 6 file, bấm Chạy; một file báo cáo; Sales ghi lý do qua web; không Power Automate). `pipeline.py` W49 khớp máy FIN 66/67 với credit term hiện tại (lệch đúng KH00290 do FIN đổi term 08/12).
 - 09/12: FD-01, FD-02, FD-04 đóng-đạt; FD-03 code xong. User push 6b54bc8, Actions xanh; trang Pages đăng nhập SSO được, đọc đúng `debtor/` thật (chỉ đọc, không bấm nút ghi).
@@ -21,6 +26,7 @@ FD-02 - đóng-đạt - 2026-12-09 (chạy thật W49 trên SharePoint: 37,5 gi�
 FD-01 - đóng-đạt - 2026-12-09 (user miễn codex soát; claude chạy lại kịch bản 2–5)
 
 ## Đang treo, cần user
+00. Đề xuất sửa luật B trong RULES (FD-12): "web chỉ lọc để Sales thấy và sửa lý do ở dòng khách của mình" → thêm "; quản lý thấy và sửa thêm dòng của team theo cột Quản lý ở tab Phân quyền". User đồng ý thì chép lên RULES.md.
 0. FD-08, FD-09: user test tay Credit Dashboard và tab lớn trên trang Pages sau khi push; tạo thư mục `Finance/ManagementAccounting/PnL`, chỉ cấp quyền FIN.
 1. FD-05: user cấp quyền Delegated `Mail.Send` cho app `fin-desk` (Grant admin consent). Chưa cấp thì nút Gửi thông báo báo thiếu quyền và không gửi gì (cả tin Teams).
 2. Chuyển giao trước khi chạy W50: `debtor/` đã có báo cáo W49 do web chạy (số theo credit term hiện tại, lý do Sales tới sáng 09/12). Nếu Sales/FIN còn ghi lý do W49 vào bản trong `Cong-No-Workspace` thì trước W50 phải chép các lý do đó sang bản trong `debtor/`, hoặc đưa bản đó vào gốc `debtor/` rồi bấm Chạy lại tuần W49. Ai làm việc này, FIN hay user?

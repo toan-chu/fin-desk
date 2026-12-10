@@ -313,3 +313,72 @@ test("xem trước: người nhận và thư mẫu giống hệt thư gửi th�
   assert.equal(pre.sample.subject, real.subject);
   assert.equal(pre.sample.html, real.body.content);
 });
+
+test("gửi thử: mọi tin và thư chỉ tới người thử, không CC, có nhãn thử, không tính là đã gửi", async () => {
+  const { desk, sp } = await setup(FIN, { team: TEAM });
+  const res = await desk.notifyTest("vi", "https://desk.test/", HEAD);
+  assert.deepEqual([res.status, res.total, res.chats, res.mails, res.leaders, res.teams], ["ok", 2, 2, 2, true, true]);
+  const sent = mails(sp);
+  assert.equal(sent.length, 3);
+  for (const m of sent) {
+    assert.deepEqual(to(m), ["head@x.test"]);
+    assert.deepEqual(to(m, "ccRecipients"), []);
+    assert.match(m.subject, /^\[Thử\] /);
+    assert.match(m.body.content, /Bản thử/);
+  }
+  assert.match(sent[0].body.content, /Bản thật gửi tới <b>An<\/b>, CC Boss, Head FIN/);   // nói rõ bản thật gửi ai, CC ai
+  assert.match(sent[0].body.content, /Alpha Co/);                                            // nội dung đúng như thư thật của An
+  assert.match(sent[2].body.content, /Bản thật gửi tới <b>CEO, Head FIN<\/b>/);
+  const chats = sp.log.filter((x) => x[0] === "send");
+  assert.deepEqual(chats.map((x) => x[1]), ["chat:u-fin:u-head", "chat:u-fin:u-head"]);      // một chat với người thử, không chat với Sales
+  assert.match(chats[1][2], /Bản thật gửi tới <b>Binh<\/b>/);
+  const cur = sp.readJson(`${WS}/current.json`);
+  assert.deepEqual([cur.notified, cur.mailed, cur.leadersMailed], [{}, undefined, undefined]);
+  assert.equal((await desk.notify("vi", "https://desk.test/")).sent.length, 2);                // Gửi thật sau đó không bị coi là gửi lại
+});
+
+test("gửi thử cho chính mình: chỉ thư, bỏ Teams; chưa mở cho Sales thì không gửi gì", async () => {
+  const { desk, sp } = await setup(FIN, { team: TEAM });
+  const [me] = await desk.testPeople();
+  assert.equal(me.upn, "fin@x.test");
+  const res = await desk.notifyTest("en", "https://desk.test/", me);
+  assert.deepEqual([res.teams, res.chats, res.mails, res.leaders], [false, 0, 2, true]);
+  assert.ok(!sp.log.some((x) => x[0] === "ready" && /Chat/.test(x[1])));
+  assert.ok(mails(sp).every((m) => to(m).join() === "fin@x.test" && /^\[Test\] /.test(m.subject)));
+  const people = (await desk.testPeople()).map((p) => p.upn);
+  assert.deepEqual(people, ["fin@x.test", "head@x.test", "ceo@x.test", "boss@x.test", "an@x.test", "binh@x.test"]);   // không lặp, người bấm đứng đầu
+  const empty = await setup(FIN, { team: TEAM, cur: null });
+  assert.equal((await empty.desk.notifyTest("vi", "https://desk.test/", HEAD)).status, "not_published");
+  assert.deepEqual(empty.sp.log.filter((x) => x[0] === "send" || x[0] === "mail"), []);
+});
+
+const MONICA = { id: "u-mon", displayName: "Monica", userPrincipalName: "monica@x.test", mail: "monica@x.test" };
+const LEAD_TEAM = { headFin: [HEAD], leaders: [], managers: { "binh@x.test": { upn: "monica@x.test", id: "u-mon", name: "Monica" } } };
+
+test("Mở cho Sales ghi team của quản lý; quản lý không có khách vẫn được cấp quyền nhưng không nhận thư riêng", async () => {
+  const { desk, sp } = await setup(FIN, { cur: null, salesmen: MAP, team: LEAD_TEAM });
+  const res = await desk.publish();
+  assert.equal(res.granted, 3);
+  assert.deepEqual(sp.log.find((x) => x[0] === "invite"), ["invite", "R50", ["an@x.test", "binh@x.test", "monica@x.test"], "write"]);
+  const cur = sp.readJson(`${WS}/current.json`);
+  assert.deepEqual(cur.sales["monica@x.test"], { name: "Monica", id: "u-mon", salesmen: [], team: ["Binh Tran"] });
+  assert.equal(cur.sales["an@x.test"].team, undefined);
+  const plan = await desk.notifyPlan();
+  assert.deepEqual(plan.sales.map((s) => s.upn), ["an@x.test", "binh@x.test"]);
+  assert.deepEqual(plan.sales[1].cc.map((p) => p.upn), ["monica@x.test", "head@x.test"]);   // Monica nhận CC thư của Binh
+  assert.deepEqual(plan.skipped, []);
+});
+
+test("quản lý thấy và ghi lý do khách của mình và của team, không ghi được khách ngoài team", async () => {
+  const cur = current("R50", "2026-W50", { ...sale(AN, ["An Nguyen"]), ...sale(BINH, ["Binh Tran"]),
+    "monica@x.test": { name: "Monica", id: "u-mon", salesmen: ["Admin"], team: ["Binh Tran"] } });
+  const { desk, book } = await setup(MONICA, { cur });
+  assert.equal(desk.role, "sales");
+  assert.deepEqual([desk.ownNames(), desk.teamNames(), desk.myNames()], [["Admin"], ["Binh Tran"], ["Admin", "Binh Tran"]]);
+  const { rows } = await desk.loadReport("R50");
+  assert.deepEqual(codes(desk.visibleRows(rows)), ["C002", "C003"]);
+  const r = row(rows, "C002");
+  assert.equal((await desk.saveReason(r, "Monica ghi thay Binh", r.reason)).status, "saved");
+  assert.deepEqual(book("R50").writes.at(-1), ["O8", "Monica ghi thay Binh"]);
+  assert.equal((await desk.saveReason(row(rows, "C001"), "x", "")).status, "forbidden");
+});
